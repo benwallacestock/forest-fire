@@ -58,6 +58,9 @@ export function App() {
               <NavLink to="/people" className={({ isActive }) => navLinkClass(isActive)}>
                 People
               </NavLink>
+              <NavLink to="/about" className={({ isActive }) => navLinkClass(isActive)}>
+                About
+              </NavLink>
             </nav>
           ) : (
             <nav className={cx(NAV, 'justify-end')} aria-label="Main">
