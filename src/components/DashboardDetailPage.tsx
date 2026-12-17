@@ -36,7 +36,7 @@ import {
   EmptyState,
   fmtDay,
   Icon,
-  personColor,
+  personColors,
   Segmented,
   Spinner,
 } from './ui'
@@ -99,7 +99,7 @@ export function DashboardDetailPage() {
     () => allPeople.filter((p) => config?.peopleAssignments.some((a) => a.personId === p.id)),
     [config?.peopleAssignments, allPeople],
   )
-  const personColors = useMemo(() => Object.fromEntries(allPeople.map((p) => [p.id, personColor(p.name)])), [allPeople])
+  const colors = useMemo(() => personColors(allPeople), [allPeople])
 
   const deferredAsOf = useDeferredValue(asOf)
 
@@ -176,7 +176,7 @@ export function DashboardDetailPage() {
           {dashboardPeople.length > 0 && (
             <>
               <span className="text-faint">·</span>
-              <AvatarStack people={dashboardPeople.map((p) => ({ name: p.name, color: personColors[p.id] }))} />
+              <AvatarStack people={dashboardPeople.map((p) => ({ name: p.name, color: colors[p.id] }))} />
               <span>
                 {dashboardPeople.length} {dashboardPeople.length === 1 ? 'person' : 'people'}
               </span>
@@ -336,7 +336,7 @@ export function DashboardDetailPage() {
             <CapacityPanel
               people={dashboardPeople}
               assignments={config.peopleAssignments}
-              colors={personColors}
+              colors={colors}
               targetDate={measuredConfig.targetDate}
               days={chart.days.filter((d) => d >= config.startDate)}
               labels={chart.labels.filter((_, i) => chart.days[i] >= config.startDate)}

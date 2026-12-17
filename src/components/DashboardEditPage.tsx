@@ -63,7 +63,7 @@ import {
   Input,
   inputClass,
   PageHead,
-  personColor,
+  personColors,
   SaveState,
   Segmented,
   Textarea,
@@ -1046,6 +1046,7 @@ export function DashboardEditPage() {
   // What's in storage (or, for a new dashboard, the untouched blank): only a difference from this is saved.
   const savedJSON = useRef(JSON.stringify(cfg))
   const people = loadPeople()
+  const colors = personColors(people)
   const isAuthed = !!loadLinearAuth()
 
   useEffect(() => {
@@ -1489,7 +1490,7 @@ export function DashboardEditPage() {
                         checked={checked}
                         onChange={() => togglePerson(p.id)}
                       />
-                      <Avatar name={p.name} color={personColor(p.name)} />
+                      <Avatar name={p.name} color={colors[p.id]} />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-semibold">{p.name || 'Unnamed'}</span>
                         <span className="flex items-center gap-1.5 text-xs whitespace-nowrap text-muted">
@@ -1526,7 +1527,7 @@ export function DashboardEditPage() {
                         <AssignmentEditor
                           key={a.personId}
                           person={people[idx]}
-                          color={personColor(people[idx].name)}
+                          color={colors[people[idx].id]}
                           assignment={a}
                           onChange={(next) => updateAssignment(a.personId, next)}
                         />

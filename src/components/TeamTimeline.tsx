@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { halvesOff } from '../lib/date/ranges'
 import { toISO } from '../lib/date/working-days'
 import type { Person } from '../lib/people/types'
-import { Avatar, Button, Card, cx, Icon, IconButton, personColor } from './ui'
+import { Avatar, Button, Card, cx, Icon, IconButton, personColors } from './ui'
 import { useTimeOffDrag } from './useTimeOffDrag'
 
 const WEEKS = 6
@@ -36,6 +36,7 @@ export function TeamTimeline({
   const [start, setStart] = useState(() => mondayOf(new Date()))
   const today = toISO(new Date())
   const drag = useTimeOffDrag(people, onChange)
+  const colors = useMemo(() => personColors(people), [people])
   const days = useMemo(
     () =>
       Array.from({ length: WEEKS * 7 }, (_, i) => {
@@ -116,7 +117,7 @@ export function TeamTimeline({
           </div>
 
           {people.map((p, pi) => {
-            const color = personColor(p.name)
+            const color = colors[p.id]
             return (
               <div key={p.id} className={grid}>
                 <div className="flex min-w-0 items-center gap-1">

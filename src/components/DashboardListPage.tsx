@@ -18,7 +18,7 @@ import {
   Icon,
   PageHead,
   ProgressBar,
-  personColor,
+  personColors,
   RagBadge,
 } from './ui'
 
@@ -58,10 +58,11 @@ const CARD_SUB = 'mt-0.5 text-xs text-muted'
 function DashboardCard({ d, people, today }: { d: DashboardConfig; people: Person[]; today: string }) {
   const snap = useMemo(() => cachedSnapshot(d, people, today), [d, people, today])
   const main = useMemo(() => mainConfig(d), [d])
+  const colors = useMemo(() => personColors(people), [people])
   const team = d.peopleAssignments
     .map((a) => {
       const person = people.find((p) => p.id === a.personId)
-      return person ? { name: person.name, color: personColor(person.name) } : null
+      return person ? { name: person.name, color: colors[person.id] } : null
     })
     .filter((p): p is { name: string; color: string } => p !== null)
 

@@ -2,6 +2,8 @@
 // text reads equally well on all of them and no one person shouts on a chart.
 const LIGHTNESS = 0.62
 const CHROMA = 0.15
+// Where on the wheel the first person sits.
+const FIRST_HUE = 25
 
 /** FNV-1a: a small, well-spread hash of a string. */
 function hash(text: string): number {
@@ -43,11 +45,17 @@ function oklchToHex(l: number, c: number, hue: number): string {
 }
 
 /**
- * A person's colour, worked out from their name: the same name is the same colour everywhere, on
- * every device, with nothing stored. Someone with no name yet is grey.
+ * A colour for each person in a list, keyed by their id. People are put in order of their name's
+ * hash and spread evenly round the colour wheel, so no two in the list are close, and the same
+ * list gives the same colours on every device with nothing stored.
  */
-export function personColor(name: string): string {
-  const key = name.trim().toLowerCase()
-  if (!key) return '#a8a29e'
-  return oklchToHex(LIGHTNESS, CHROMA, hash(key) % 360)
+export function personColors(people: { id: string; name: string }[]): Record<string, string> {
+  const order = people
+    .map((p) => ({ id: p.id, key: hash(p.name.trim().toLowerCase()) }))
+    .sort((a, b) => a.key - b.key || a.id.localeCompare(b.id))
+  const out: Record<string, string> = {}
+  order.forEach((p, i) => {
+    out[p.id] = oklchToHex(LIGHTNESS, CHROMA, (FIRST_HUE + (360 * i) / order.length) % 360)
+  })
+  return out
 }

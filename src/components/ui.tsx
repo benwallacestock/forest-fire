@@ -67,9 +67,9 @@ export function Icon({ name, size = 16 }: { name: IconName; size?: number }) {
   )
 }
 
-/** Categorical colours to pick from, for a goal's line. A person's colour comes from their name instead. */
+/** Categorical colours to pick from, for a goal's line. People's colours are spread round the colour wheel instead (personColors). */
 export const PERSON_COLORS = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#008300', '#6250d6', '#e34948']
-export { personColor } from '../lib/people/color'
+export { personColors } from '../lib/people/color'
 
 // ---------- Buttons ----------
 
