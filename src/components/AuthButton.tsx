@@ -41,16 +41,20 @@ export function AuthButton() {
       {connected ? (
         <button
           type="button"
-          className="group inline-flex h-8 items-center gap-2 rounded-full border border-border bg-surface px-3 text-sm font-semibold text-soft transition-colors duration-150 before:size-2 before:rounded-full before:bg-green-fill before:shadow-[0_0_0_3px_var(--color-green-bg)] hover:border-border-strong hover:bg-surface-2 max-[480px]:px-2.5 max-[480px]:text-xs max-[480px]:whitespace-nowrap"
+          className="group inline-flex h-8 items-center gap-2 rounded-full border border-border bg-surface px-3 text-sm font-semibold text-soft transition-colors duration-150 before:size-2 before:rounded-full before:bg-green-fill before:shadow-[0_0_0_3px_var(--color-green-bg)] hover:border-border-strong hover:bg-surface-2 max-[480px]:gap-1.5 max-[480px]:px-2 max-[480px]:text-xs max-[480px]:whitespace-nowrap"
           onClick={onSignOut}
           title="Disconnect from Linear"
         >
-          <span className="group-hover:hidden group-focus-visible:hidden">Linear connected</span>
+          {/* On a phone the top bar has no room for the longer wording. */}
+          <span className="group-hover:hidden group-focus-visible:hidden">
+            <span className="max-[480px]:hidden">Linear connected</span>
+            <span className="min-[481px]:hidden">Connected</span>
+          </span>
           <span className="hidden group-hover:inline group-focus-visible:inline">Disconnect</span>
         </button>
       ) : (
         <Button size="sm" className="max-[480px]:px-2.5 max-[480px]:text-xs" onClick={connectLinear}>
-          Connect Linear
+          Connect<span className="max-[480px]:hidden">&nbsp;Linear</span>
         </Button>
       )}
       <Modal

@@ -5,7 +5,6 @@ import { toISO } from '../lib/date/working-days'
 import { workingDaysOff } from '../lib/people/capacity'
 import type { Person } from '../lib/people/types'
 import { deletePerson, loadPeople, upsertPerson } from '../lib/storage/local-storage'
-import { ShareButton } from './Share'
 import {
   Avatar,
   Button,
@@ -635,7 +634,6 @@ export function PeopleEditorPage() {
               <Icon name="calendar" /> Add shared time off
             </Button>
           )}
-          {people.length > 0 && <ShareButton />}
           <Button onClick={add}>
             <Icon name="plus" /> Add person
           </Button>

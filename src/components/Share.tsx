@@ -12,7 +12,7 @@ import {
   teamIds,
 } from '../lib/share/share'
 import { loadDashboards, loadPeople, saveDashboards, savePeople } from '../lib/storage/local-storage'
-import { Banner, Button, Card, Container, cx, EmptyState, Icon, Modal, PageHead, Spinner } from './ui'
+import { Banner, Button, Card, CardHead, Container, cx, EmptyState, Icon, Input, PageHead, Spinner } from './ui'
 
 const scheduleSummary = (p: Person) =>
   `${p.weeklySchedule.length} ${p.weeklySchedule.length === 1 ? 'day' : 'days'} a week`
@@ -108,15 +108,21 @@ function toggled(set: Set<string>, id: string, on: boolean): Set<string> {
   return next
 }
 
-/** Pick dashboards and people, get a link that carries a copy of them. */
-function ShareDialog({ preselect, onClose }: { preselect?: string; onClose: () => void }) {
+/** Pulls the packed text out of a pasted share link (or takes the text as it is). */
+function pastedData(text: string): string {
+  const at = text.indexOf('#/import/')
+  return (at >= 0 ? text.slice(at + '#/import/'.length) : text).trim()
+}
+
+/** The Share screen: pick dashboards and people and get a link that carries a copy of them, or open a link you were sent. */
+export function SharePage() {
+  const navigate = useNavigate()
   const [all] = useState(() => ({ dashboards: loadDashboards(), people: loadPeople() }))
-  const [dashboardIds, setDashboardIds] = useState(
-    () => new Set(preselect ? [preselect] : all.dashboards.map((d) => d.id)),
-  )
-  const [personIds, setPersonIds] = useState(() => new Set(preselect ? [] : all.people.map((p) => p.id)))
+  const [dashboardIds, setDashboardIds] = useState(() => new Set(all.dashboards.map((d) => d.id)))
+  const [personIds, setPersonIds] = useState(() => new Set(all.people.map((p) => p.id)))
   const [link, setLink] = useState('')
   const [copied, setCopied] = useState(false)
+  const [pasted, setPasted] = useState('')
 
   // People on a picked dashboard's team always go with it.
   const onTeams = useMemo(
@@ -124,7 +130,8 @@ function ShareDialog({ preselect, onClose }: { preselect?: string; onClose: () =
     [all.dashboards, dashboardIds],
   )
   const payload = useMemo(() => buildPayload(dashboardIds, personIds, all), [dashboardIds, personIds, all])
-  const empty = payload.dashboards.length === 0 && payload.people.length === 0
+  const count = payload.dashboards.length + payload.people.length
+  const nothingHere = all.dashboards.length === 0 && all.people.length === 0
 
   useEffect(() => {
     let stale = false
@@ -143,85 +150,102 @@ function ShareDialog({ preselect, onClose }: { preselect?: string; onClose: () =
   }
 
   return (
-    <Modal
-      open
-      onOpenChange={(open) => !open && onClose()}
-      title="Share your setup"
-      description="Pick what to share. The link carries a copy; whoever opens it chooses what to take."
-      size="sm"
-    >
-      <div className="flex flex-col gap-5">
-        {all.dashboards.length > 0 && (
-          <PickGroup
-            title="Dashboards"
-            onAll={() => setDashboardIds(new Set(all.dashboards.map((d) => d.id)))}
-            onNone={() => setDashboardIds(new Set())}
-          >
-            {all.dashboards.map((d) => (
-              <PickRow
-                key={d.id}
-                checked={dashboardIds.has(d.id)}
-                onChange={(on) => setDashboardIds((s) => toggled(s, d.id, on))}
-                title={dashboardName(d)}
-                note={teamSummary(d)}
-              />
-            ))}
-          </PickGroup>
-        )}
-        {all.people.length > 0 && (
-          <PickGroup
-            title="People"
-            onAll={() => setPersonIds(new Set(all.people.map((p) => p.id)))}
-            onNone={() => setPersonIds(new Set())}
-          >
-            {all.people.map((p) => {
-              const onTeam = onTeams.has(p.id)
-              return (
-                <PickRow
-                  key={p.id}
-                  checked={onTeam || personIds.has(p.id)}
-                  locked={onTeam}
-                  onChange={(on) => setPersonIds((s) => toggled(s, p.id, on))}
-                  title={personName(p)}
-                  note={onTeam ? 'On a dashboard you picked' : scheduleSummary(p)}
-                />
-              )
-            })}
-          </PickGroup>
-        )}
-        <p className="text-xs text-muted">
-          The link holds each person's name, working week and time off, and each dashboard's setup. It holds nothing
-          from Linear: no key and no tickets. Anyone with the link can read what's in it.
-        </p>
-        {/* Stays in view while a long list scrolls behind it. */}
-        <div className="sticky -bottom-6 -mx-6 -mb-6 flex items-center justify-end gap-3 border-t border-border bg-surface px-6 py-4">
-          {copied && (
-            <span className="inline-flex items-center gap-1.5 text-sm text-green" role="status">
-              <Icon name="check" size={14} /> Link copied
-            </span>
+    <Container narrow>
+      <PageHead
+        title="Share"
+        lede="Send someone a copy of your dashboards and people as a link. They choose what to take; nothing is kept in sync afterwards."
+      />
+      <div className="space-y-4">
+        <Card>
+          <CardHead title="Share your setup" sub="Tick what goes in the link." />
+          {nothingHere ? (
+            <EmptyState compact icon="users" title="Nothing to share yet">
+              <div>Add a dashboard or some people first.</div>
+            </EmptyState>
+          ) : (
+            <div className="flex flex-col gap-6">
+              {all.dashboards.length > 0 && (
+                <PickGroup
+                  title="Dashboards"
+                  onAll={() => setDashboardIds(new Set(all.dashboards.map((d) => d.id)))}
+                  onNone={() => setDashboardIds(new Set())}
+                >
+                  {all.dashboards.map((d) => (
+                    <PickRow
+                      key={d.id}
+                      checked={dashboardIds.has(d.id)}
+                      onChange={(on) => setDashboardIds((s) => toggled(s, d.id, on))}
+                      title={dashboardName(d)}
+                      note={teamSummary(d)}
+                    />
+                  ))}
+                </PickGroup>
+              )}
+              {all.people.length > 0 && (
+                <PickGroup
+                  title="People"
+                  onAll={() => setPersonIds(new Set(all.people.map((p) => p.id)))}
+                  onNone={() => setPersonIds(new Set())}
+                >
+                  {all.people.map((p) => {
+                    const onTeam = onTeams.has(p.id)
+                    return (
+                      <PickRow
+                        key={p.id}
+                        checked={onTeam || personIds.has(p.id)}
+                        locked={onTeam}
+                        onChange={(on) => setPersonIds((s) => toggled(s, p.id, on))}
+                        title={personName(p)}
+                        note={onTeam ? 'On a dashboard you picked' : scheduleSummary(p)}
+                      />
+                    )
+                  })}
+                </PickGroup>
+              )}
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+                <p className="max-w-[52ch] text-xs text-muted">
+                  The link holds each person's name, working week and time off, and each dashboard's setup. It holds
+                  nothing from Linear: no key and no tickets. Anyone with the link can read what's in it.
+                </p>
+                <span className="flex items-center gap-3">
+                  {copied && (
+                    <span className="inline-flex items-center gap-1.5 text-sm text-green" role="status">
+                      <Icon name="check" size={14} /> Link copied
+                    </span>
+                  )}
+                  <Button onClick={copy} disabled={count === 0 || !link}>
+                    <Icon name="copy" /> Copy link to {count} {count === 1 ? 'item' : 'items'}
+                  </Button>
+                </span>
+              </div>
+            </div>
           )}
-          <Button variant="secondary" onClick={onClose}>
-            Done
-          </Button>
-          <Button onClick={copy} disabled={empty || !link}>
-            <Icon name="copy" /> Copy link
-          </Button>
-        </div>
+        </Card>
+        <Card>
+          <CardHead title="Open a link you were sent" sub="Opening the link in this browser does the same thing." />
+          <form
+            className="flex flex-wrap gap-2"
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (pastedData(pasted)) navigate(`/import/${pastedData(pasted)}`)
+            }}
+          >
+            <Input
+              className="min-w-0 flex-[1_1_260px]"
+              mono
+              value={pasted}
+              onChange={(e) => setPasted(e.target.value)}
+              placeholder="Paste a share link"
+              aria-label="Share link"
+              spellCheck={false}
+            />
+            <Button type="submit" variant="secondary" disabled={!pastedData(pasted)}>
+              Open
+            </Button>
+          </form>
+        </Card>
       </div>
-    </Modal>
-  )
-}
-
-/** "Share", which opens the dialog. With `dashboardId`, only that dashboard starts ticked; otherwise everything does. */
-export function ShareButton({ dashboardId, size = 'md' }: { dashboardId?: string; size?: 'sm' | 'md' }) {
-  const [open, setOpen] = useState(false)
-  return (
-    <>
-      <Button variant="secondary" size={size} onClick={() => setOpen(true)}>
-        <Icon name="share" /> Share
-      </Button>
-      {open && <ShareDialog preselect={dashboardId} onClose={() => setOpen(false)} />}
-    </>
+    </Container>
   )
 }
 

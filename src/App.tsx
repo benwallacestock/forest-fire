@@ -7,7 +7,7 @@ import { DashboardListPage } from './components/DashboardListPage'
 import { BrandMark, LandingPage, REPO_URL } from './components/LandingPage'
 import { OAuthCallbackPage } from './components/OAuthCallbackPage'
 import { PeopleEditorPage } from './components/PeopleEditorPage'
-import { ImportPage } from './components/Share'
+import { ImportPage, SharePage } from './components/Share'
 import { cx } from './components/ui'
 import { AUTH_CHANGED, DATA_CHANGED, loadDashboards, loadLinearAuth } from './lib/storage/local-storage'
 
@@ -31,7 +31,7 @@ function useSetUp(): boolean {
 
 const NAV = 'flex flex-1 gap-1 max-[480px]:gap-0'
 const NAV_LINK =
-  'rounded-full px-3 py-1.5 text-sm font-semibold transition-colors duration-150 hover:bg-sunken hover:text-text max-[620px]:px-2'
+  'rounded-full px-3 py-1.5 text-sm font-semibold transition-colors duration-150 hover:bg-sunken hover:text-text max-[620px]:px-2 max-[480px]:px-1.5 max-[480px]:text-xs'
 
 function navLinkClass(active: boolean): string {
   return cx(NAV_LINK, active ? 'bg-sunken text-text' : 'text-muted')
@@ -61,6 +61,12 @@ export function App() {
               <NavLink to="/people" className={({ isActive }) => navLinkClass(isActive)}>
                 People
               </NavLink>
+              <NavLink
+                to="/share"
+                className={({ isActive }) => navLinkClass(isActive || location.hash.startsWith('#/import'))}
+              >
+                Share
+              </NavLink>
               <NavLink to="/about" className={({ isActive }) => navLinkClass(isActive)}>
                 About
               </NavLink>
@@ -83,6 +89,7 @@ export function App() {
           <Route path="/dashboards/:id" element={<DashboardDetailPage />} />
           <Route path="/dashboards/:id/edit" element={<DashboardEditPage />} />
           <Route path="/people" element={<PeopleEditorPage />} />
+          <Route path="/share" element={<SharePage />} />
           <Route path="/oauth/callback" element={<OAuthCallbackPage />} />
           <Route path="/import/:data" element={<ImportPage />} />
         </Routes>

@@ -19,7 +19,6 @@ import {
 import { connectLinear } from './AuthButton'
 import { CapacityPanel } from './CapacityPanel'
 import { GoalsPanel } from './GoalsPanel'
-import { ShareButton } from './Share'
 import { SnapshotActions } from './SnapshotActions'
 import { SnapshotCard } from './SnapshotCard'
 import { TimeScrubber } from './TimeScrubber'
@@ -153,7 +152,6 @@ export function DashboardDetailPage() {
             {config.name || 'Untitled dashboard'}
           </h1>
           <div className="flex flex-wrap items-center gap-2">
-            <ShareButton dashboardId={id} size="sm" />
             <Link to={`/dashboards/${id}/edit`} className={buttonClass('secondary', 'sm')}>
               <Icon name="edit" /> Edit
             </Link>
