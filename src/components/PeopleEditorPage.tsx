@@ -153,8 +153,9 @@ function daysBetween(a: string, b: string): string[] {
 
 /**
  * Time off as a calendar. Each day is two halves: click the left half for the
- * morning, the right half for the afternoon. Drag across days to book them
- * whole (or, starting on a day that's already off, to give them back).
+ * morning, the right half for the afternoon. Drag to book everything from the
+ * half the press began on to the half it is over now (or, starting on a half
+ * that's already off, to give those back).
  */
 function TimeOffCalendar({ person, onChange }: { person: Person; onChange: (holidays: DateRange[]) => void }) {
   // The first of the two months shown, as [year, month].
@@ -170,10 +171,16 @@ function TimeOffCalendar({ person, onChange }: { person: Person; onChange: (holi
     })
   const worksOn = (iso: string) => person.weeklySchedule.includes(new Date(`${iso}T00:00:00`).getDay())
 
-  // A press in progress: where it began, the time off as it was then, and whether it has left its first day.
-  const press = useRef<{ iso: string; half: 'am' | 'pm'; base: DateRange[]; clear: boolean; dragged: boolean } | null>(
-    null,
-  )
+  // A press in progress: the half it began on, the time off as it was then, whether it is giving time back,
+  // the half it was last over, and whether it has left the half it began on.
+  const press = useRef<{
+    iso: string
+    half: 'am' | 'pm'
+    base: DateRange[]
+    clear: boolean
+    over: string
+    dragged: boolean
+  } | null>(null)
   const latest = useRef({ onChange })
   latest.current = { onChange }
   useEffect(() => {
@@ -188,13 +195,20 @@ function TimeOffCalendar({ person, onChange }: { person: Person; onChange: (holi
     window.addEventListener('mouseup', up)
     return () => window.removeEventListener('mouseup', up)
   }, [])
-  function dragTo(iso: string) {
+  function dragTo(iso: string, half: 'am' | 'pm') {
     const p = press.current
-    if (!p || (!p.dragged && iso === p.iso)) return
+    if (!p || p.over === iso + half) return
+    p.over = iso + half
     p.dragged = true
+    // The stretch runs from the earlier of the two halves to the later, whichever way the drag went.
+    const [from, to] = p.iso + p.half <= iso + half ? [p, { iso, half }] : [{ iso, half }, p]
     let next = p.base
-    for (const d of daysBetween(p.iso, iso)) {
-      if (worksOn(d)) next = setDayOff(next, d, p.clear ? null : { am: true, pm: true })
+    for (const d of daysBetween(from.iso, to.iso)) {
+      if (!worksOn(d)) continue
+      const was = halvesOff(p.base, d)
+      const am = d !== from.iso || from.half === 'am'
+      const pm = d !== to.iso || to.half === 'pm'
+      next = setDayOff(next, d, { am: am ? !p.clear : was.am, pm: pm ? !p.clear : was.pm })
     }
     onChange(next)
   }
@@ -256,9 +270,20 @@ function TimeOffCalendar({ person, onChange }: { person: Person; onChange: (holi
                   if (e.button !== 0) return
                   const box = e.currentTarget.getBoundingClientRect()
                   const half = e.clientX < box.left + box.width / 2 ? 'am' : 'pm'
-                  press.current = { iso, half, base: person.holidays, clear: off.am && off.pm, dragged: false }
+                  press.current = {
+                    iso,
+                    half,
+                    base: person.holidays,
+                    clear: off[half],
+                    over: iso + half,
+                    dragged: false,
+                  }
                 }}
-                onMouseEnter={() => dragTo(iso)}
+                onMouseMove={(e) => {
+                  if (!press.current) return
+                  const box = e.currentTarget.getBoundingClientRect()
+                  dragTo(iso, e.clientX < box.left + box.width / 2 ? 'am' : 'pm')
+                }}
                 // From the keyboard there are no halves to aim at: flip the whole day.
                 onClick={(e) => {
                   if (e.detail === 0)
@@ -425,7 +450,7 @@ function PersonCard({
           <TimeOffCalendar person={person} onChange={(holidays) => onChange({ ...person, holidays })} />
           <Helper className="mt-0!">
             Point at a day and click <b>AM</b> or <b>PM</b> to take that half off; click it again to give it back. Drag
-            across days to take them off whole.
+            to take everything from one half to another.
           </Helper>
         </Field>
         <div className="flex justify-end border-t border-border pt-4">
