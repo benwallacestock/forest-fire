@@ -1,26 +1,54 @@
-<p align="center"><img src="public/logo-512.png" width="96" alt="Forest Fire" /></p>
+<p align="center"><img src="public/logo-512.png" width="112" alt="Forest Fire"></p>
+<h1 align="center">Forest Fire</h1>
+<p align="center"><b>Know if you'll hit the date while there's still time to do something about it.</b><br>Burnup dashboards for <a href="https://linear.app">Linear</a> that forecast when each goal lands, measured against the days your team really has.</p>
 
-# Forest Fire
+> **Vibe coded.** All of Forest Fire was written by Claude, with human direction: nobody has read every line. The maths has unit tests and the app is used on real projects, but it is young. It only ever reads from Linear, so the worst it can do is show you a wrong number. Check a forecast that matters before you act on it.
 
-Burnup dashboards for [Linear](https://linear.app) that forecast when each goal lands, measured against the days your team really has.
+![A Forest Fire dashboard: two goals, one on track and one forecast five working days late](docs/dashboard.png)
 
-- **A forecast, not just a line.** The team's recent pace is carried forward to a date for every goal.
-- **Knows who's in.** Part-time weeks, holidays and half days all count towards capacity.
-- **Several goals on one chart.** Each goal has its own scope, date, verdict and the pace it needs.
-- **Made to be shared.** Copy the whole dashboard as an image for Slack or a weekly update.
+## Why
 
-There is no server and no account. It is a static site: your Linear connection, dashboards and team are kept in your browser, and the only place anything is sent is Linear's API.
+Linear will tell you how much of a project is done. It won't tell you when it will be done, and that is the question everyone asks.
 
-## Using it
+A plain burnup doesn't answer it either. It draws a straight line to the deadline as if every day were the same, when half the team is off over Christmas and one person works three days a week.
 
-Open the site, connect Linear, pick a project, milestone, cycle or filter, and add the team.
+Forest Fire answers it with three things:
 
-There are two ways to connect, and both only read from Linear:
+- **A forecast, not just a line.** The team's recent pace is carried forward to a date for every goal, so a miss shows up weeks out, with how many working days it is.
+- **Real capacity.** Part-time weeks, holidays and half days all count. The forecast flattens when nobody is in and steepens when everyone is back, and pace is measured per person-day so a short-staffed fortnight doesn't look like a slow one.
+- **Several goals on one chart.** Beta, then launch, then the stretch. Each goal has its own scope and date, and gets its own verdict and the pace it needs.
 
-- **Sign in with Linear**, when the site was built with an OAuth app's client ID (see below).
+Then one click copies the whole dashboard as an image, for Slack or a weekly update.
+
+## Use it
+
+Open the site, connect Linear, pick a project, milestone, cycle or filter, and add the team. It takes a couple of minutes.
+
+There are two ways to connect. Both only read from Linear.
+
+- **Sign in with Linear.** One click, on a site built with an OAuth app's client ID (below).
 - **An API key of your own**, from Linear's Settings → Security & access. Read access is enough. This always works and needs no setup.
 
-## Running it locally
+## Where your data goes
+
+Nowhere. There is no Forest Fire server and no account. It is a static site: your Linear connection, dashboards and team are kept in your browser's storage, and the only place anything is sent is Linear's API. The site's Content Security Policy (`public/_headers`) stops the page talking to anything else.
+
+That also means dashboards live in one browser. They don't sync between people or devices.
+
+## What it does
+
+- **Goals in order**, each a filter over the tickets (milestone, label, priority, assignee, status, project, cycle or parent) with its own date.
+- **Velocity** over the last week, two weeks, four weeks or the whole project, in points per person-day.
+- **Pace needed** for each goal beside the pace the team has, and a realistic date when the two disagree.
+- **A team strip** under the chart showing how many people are in each day.
+- **Time off on a calendar**: click a morning or an afternoon, or drag across days.
+- **Estimates from ticket text**, for teams that write them in the description and not in Linear's estimate field.
+- **A scrubber** to see the dashboard as it stood on any past day.
+- **Export** as a PNG, to download or copy.
+
+## Run it yourself
+
+Needs Node 24 (see `.node-version`).
 
 ```bash
 npm install
@@ -29,42 +57,25 @@ npm test
 npm run build      # static site in dist/
 ```
 
-Needs Node 24 (see `.node-version`).
-
-### Sign in with Linear (optional)
+**Sign in with Linear** is optional. Without it, people connect with an API key.
 
 1. In a Linear workspace you own, create an OAuth application and mark it public.
 2. Add a redirect URL for each address you serve from, ending in `#/oauth/callback`, for example `http://localhost:5173/#/oauth/callback`.
 3. Put its client ID in `.env` as `VITE_LINEAR_CLIENT_ID` (see `.env.example`). It is not a secret: the sign-in uses PKCE, so there is no client secret.
 
-Without a client ID the sign-in button is left out and people connect with an API key.
+**Hosting.** The build is plain static files, so any static host works. The repository is set up for Cloudflare Workers static assets (`wrangler.jsonc`): build with `npm run build`, deploy with `npx wrangler deploy`, and set `VITE_LINEAR_CLIENT_ID` as a build variable if you want the sign-in.
 
-## Hosting
-
-The build is plain static files, so any static host works. The repository is set up for Cloudflare Workers static assets (`wrangler.jsonc`, `public/_headers`):
-
-- Build command: `npm run build`
-- Deploy command: `npx wrangler deploy`
-- Build variable (optional): `VITE_LINEAR_CLIENT_ID`
-
-`public/_headers` sets a Content Security Policy that lets the page talk only to itself and `api.linear.app`.
-
-## How it's built
+## How it is put together
 
 React, TypeScript and Vite. Routing is hash-based, so no server rewrites are needed.
 
-```
-src/
-├── components/        pages and the hand-drawn SVG burnup chart
-├── lib/
-│   ├── dashboard/     snapshot, chart series, velocity, goals and forecasts
-│   ├── date/          working days and time-off ranges
-│   ├── linear/        GraphQL client, OAuth (PKCE), ticket status history
-│   ├── people/        capacity from working weeks and time off
-│   ├── sample/        the made-up project shown on the landing page
-│   └── storage/       everything kept in localStorage
-└── index.css
-```
+- `src/components/` — the pages, and `BurnupChart.tsx`, the chart, drawn by hand as SVG.
+- `src/lib/dashboard/` — the maths: the snapshot, the chart's series, velocity, goals and forecasts.
+- `src/lib/date/` — working days and time-off ranges, half days included.
+- `src/lib/people/` — capacity from working weeks and time off.
+- `src/lib/linear/` — the GraphQL client, the OAuth sign-in (PKCE), and each ticket's status history.
+- `src/lib/storage/` — everything kept in `localStorage`.
+- `src/lib/sample/` — the made-up project on the landing page, dated around today.
 
 ## Licence
 
