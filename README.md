@@ -5,7 +5,7 @@
 
 > **Vibe coded.** All of Forest Fire was written by Claude, with human direction: nobody has read every line. The maths has unit tests and the app is used on real projects, but it is young. It only ever reads from Linear, so the worst it can do is show you a wrong number. Check a forecast that matters before you act on it.
 
-![A Forest Fire dashboard: two goals, one on track and one forecast five working days late](docs/dashboard.png)
+![A Forest Fire dashboard: a burnup chart with two goals, both forecast to land early](docs/dashboard.png)
 
 ## Why
 
@@ -47,6 +47,8 @@ That also means dashboards live in one browser. They don't sync between people o
 - **Estimates from ticket text**, for teams that write them in the description and not in Linear's estimate field.
 - **A scrubber** to see the dashboard as it stood on any past day.
 - **Export** as a PNG, to download or copy.
+
+![The People page: a grid of who is off when, a row for each person](docs/people.png)
 
 ## Run it yourself
 
