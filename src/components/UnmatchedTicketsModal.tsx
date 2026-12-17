@@ -1,6 +1,5 @@
-import { useEffect, useRef } from 'react'
 import type { LinearIssue } from '../lib/linear/types'
-import { fmtNum, Icon } from './ui'
+import { fmtNum, Modal } from './ui'
 
 interface Props {
   /** Tickets the estimate pattern found no number in. */
@@ -9,80 +8,64 @@ interface Props {
   total: number
   /** Whether unmatched tickets fall back to Linear's estimate. */
   fallbackToLinear?: boolean
+  /** Whether it is showing. Left out, it shows for as long as it is rendered. */
+  open?: boolean
   onClose: () => void
 }
 
-/** Every ticket the estimate pattern missed, so they can be fixed in Linear. */
-export function UnmatchedTicketsModal({ issues, total, fallbackToLinear, onClose }: Props) {
-  const ref = useRef<HTMLDialogElement | null>(null)
-  useEffect(() => {
-    const el = ref.current
-    if (el && !el.open) el.showModal()
-  }, [])
+const TH = 'sticky top-0 border-b border-border bg-surface px-2 py-1 text-xs font-semibold text-muted'
+const TD = 'border-b border-border px-2 py-1.5'
 
+/** Every ticket the estimate pattern missed, so they can be fixed in Linear. */
+export function UnmatchedTicketsModal({ issues, total, fallbackToLinear, open = true, onClose }: Props) {
   return (
-    <dialog
-      ref={ref}
-      className="modal"
-      aria-labelledby="unmatched-title"
-      onClose={onClose}
-      // A click on the backdrop lands on the dialog element itself.
-      onClick={(e) => {
-        if (e.target === e.currentTarget) e.currentTarget.close()
+    <Modal
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) onClose()
       }}
+      title={
+        issues.length === 0 ? 'Every ticket matches' : `${issues.length} of ${total} tickets don't match the pattern`
+      }
+      description={
+        issues.length === 0
+          ? 'The pattern found an estimate in all of them.'
+          : fallbackToLinear
+            ? "No estimate was found in their title or description, so they use Linear's estimate instead."
+            : 'No estimate was found in their title or description, so they count as unestimated.'
+      }
     >
-      <div className="modal-head">
-        <div>
-          <h2 id="unmatched-title">
-            {issues.length === 0
-              ? 'Every ticket matches'
-              : `${issues.length} of ${total} tickets don't match the pattern`}
-          </h2>
-          <p>
-            {issues.length === 0
-              ? 'The pattern found an estimate in all of them.'
-              : fallbackToLinear
-                ? "No estimate was found in their title or description, so they use Linear's estimate instead."
-                : 'No estimate was found in their title or description, so they count as unestimated.'}
-          </p>
-        </div>
-        <button type="button" className="icon-btn" aria-label="Close" onClick={() => ref.current?.close()}>
-          <Icon name="x" />
-        </button>
-      </div>
       {issues.length > 0 && (
-        <div className="modal-body">
-          <table className="preview-table">
-            <thead>
-              <tr>
-                <th>Ticket</th>
-                <th>Status</th>
-                <th className="r">Linear estimate</th>
+        <table className="w-full border-collapse">
+          <thead>
+            <tr>
+              <th className={`${TH} text-left`}>Ticket</th>
+              <th className={`${TH} text-left`}>Status</th>
+              <th className={`${TH} text-right whitespace-nowrap`}>Linear estimate</th>
+            </tr>
+          </thead>
+          <tbody>
+            {issues.map((iss) => (
+              <tr key={iss.id}>
+                <td className={`${TD} w-full max-w-0 truncate`}>
+                  {iss.url ? (
+                    <a href={iss.url} target="_blank" rel="noreferrer" className="link tabular-nums">
+                      {iss.identifier}
+                    </a>
+                  ) : (
+                    <span className="text-muted tabular-nums">{iss.identifier}</span>
+                  )}{' '}
+                  {iss.title}
+                </td>
+                <td className={`${TD} whitespace-nowrap text-muted`}>{iss.state?.name ?? '–'}</td>
+                <td className={`${TD} text-right whitespace-nowrap text-muted tabular-nums`}>
+                  {iss.estimate != null ? fmtNum(iss.estimate) : '–'}
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {issues.map((iss) => (
-                <tr key={iss.id}>
-                  <td>
-                    {iss.url ? (
-                      <a href={iss.url} target="_blank" rel="noreferrer" className="num">
-                        {iss.identifier}
-                      </a>
-                    ) : (
-                      <span className="muted num">{iss.identifier}</span>
-                    )}{' '}
-                    {iss.title}
-                  </td>
-                  <td className="muted" style={{ whiteSpace: 'nowrap' }}>
-                    {iss.state?.name ?? '–'}
-                  </td>
-                  <td className="r num muted">{iss.estimate != null ? fmtNum(iss.estimate) : '–'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+            ))}
+          </tbody>
+        </table>
       )}
-    </dialog>
+    </Modal>
   )
 }

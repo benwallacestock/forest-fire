@@ -4,12 +4,15 @@ import type { PersonAssignment } from '../lib/dashboard/types'
 import type { ISODate } from '../lib/date/working-days'
 import { personFractionOn } from '../lib/people/capacity'
 import type { Person } from '../lib/people/types'
-import { Avatar, fmtNum, WeekDots } from './ui'
+import { Avatar, Card, CardHead, cx, fmtNum, WeekDots } from './ui'
 
 Chart.register(...registerables)
 
 const INK_SOFT = '#78716c'
 const FONT = '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif'
+
+const TH = 'border-b border-border px-3 py-2 text-xs font-semibold whitespace-nowrap text-muted'
+const TF = 'border-t border-border-strong p-3 align-middle font-bold'
 
 interface Props {
   people: Person[]
@@ -54,7 +57,7 @@ export function CapacityPanel({ people, assignments, colors, days, labels, targe
     const datasets = people.map((p) => ({
       label: p.name || 'Unnamed',
       data: days.map((d) => personFractionOn(p, lookup(p.id), d)),
-      backgroundColor: days.map((d) => (d <= targetDate ? colors[p.id] : colors[p.id] + '40')),
+      backgroundColor: days.map((d) => (d <= targetDate ? colors[p.id] : `${colors[p.id]}40`)),
       // White hairline keeps stacked segments and neighbouring days apart.
       borderColor: '#ffffff',
       borderWidth: 1,
@@ -129,59 +132,63 @@ export function CapacityPanel({ people, assignments, colors, days, labels, targe
   if (people.length === 0) return null
 
   return (
-    <section className="card">
-      <div className="card-head">
-        <div>
-          <h2>Team capacity</h2>
-          <p>
-            <strong className="num">{fmtDays(grandTotal)}</strong> person-day{grandTotal === 1 ? '' : 's'} between the
-            start and target dates ({projectDays.length} working day{projectDays.length === 1 ? '' : 's'}) — this is
-            what "expected by now" is measured against.
+    <Card>
+      <CardHead
+        title="Team capacity"
+        sub={
+          <>
+            <strong className="tabular-nums">{fmtDays(grandTotal)}</strong> person-day{grandTotal === 1 ? '' : 's'}{' '}
+            between the start and target dates ({projectDays.length} working day{projectDays.length === 1 ? '' : 's'}) —
+            this is what "expected by now" is measured against.
             {hasRunway && " Faded bars are after the target and aren't counted."}
-          </p>
-        </div>
-      </div>
-      <div className="cap-chart">
+          </>
+        }
+      />
+      <div className="mb-4 h-[180px]">
         <canvas ref={canvasRef} />
       </div>
-      <div className="table-scroll">
-        <table className="cap-table">
+      <div className="-mx-3 overflow-x-auto">
+        <table className="w-full border-collapse text-sm">
           <thead>
             <tr>
-              <th>Person</th>
-              <th>Usual week</th>
-              <th className="r">Days off</th>
-              <th className="r">Person-days</th>
-              <th>Share of capacity</th>
+              <th className={cx(TH, 'text-left')}>Person</th>
+              <th className={cx(TH, 'text-left')}>Usual week</th>
+              <th className={cx(TH, 'text-right tabular-nums')}>Days off</th>
+              <th className={cx(TH, 'text-right tabular-nums')}>Person-days</th>
+              <th className={cx(TH, 'text-left')}>Share of capacity</th>
             </tr>
           </thead>
           <tbody>
-            {rows.map((r) => {
+            {rows.map((r, i) => {
               const share = grandTotal > 0 ? (r.working / grandTotal) * 100 : 0
+              const td = cx('p-3 align-middle', i < rows.length - 1 && 'border-b border-border')
               return (
                 <tr key={r.person.id}>
-                  <td>
-                    <span className="who">
+                  <td className={td}>
+                    <span className="flex items-center gap-3 font-semibold">
                       <Avatar name={r.person.name} color={colors[r.person.id]} />
                       {r.person.name || 'Unnamed'}
                     </span>
                   </td>
-                  <td>
-                    <span className="inline-row" style={{ gap: 8 }}>
+                  <td className={td}>
+                    <span className="flex flex-wrap items-center gap-2">
                       <WeekDots value={r.person.weeklySchedule} />
-                      <span className="muted">{r.person.weeklySchedule.length} days</span>
+                      <span className="text-muted">{r.person.weeklySchedule.length} days</span>
                     </span>
                   </td>
-                  <td className="r">{fmtDays(r.off)}</td>
-                  <td className="r">
+                  <td className={cx(td, 'text-right tabular-nums')}>{fmtDays(r.off)}</td>
+                  <td className={cx(td, 'text-right tabular-nums')}>
                     <strong>{fmtDays(r.working)}</strong>
                   </td>
-                  <td>
-                    <span className="cap-share">
-                      <span className="track">
-                        <i style={{ width: `${share}%`, background: colors[r.person.id] }} />
+                  <td className={td}>
+                    <span className="flex min-w-[140px] items-center gap-3">
+                      <span className="h-1.5 flex-1 overflow-hidden rounded-[3px] bg-sunken">
+                        <i
+                          className="block h-full rounded-[3px]"
+                          style={{ width: `${share}%`, background: colors[r.person.id] }}
+                        />
                       </span>
-                      <span className="num muted">{Math.round(share)}%</span>
+                      <span className="text-muted tabular-nums">{Math.round(share)}%</span>
                     </span>
                   </td>
                 </tr>
@@ -190,13 +197,15 @@ export function CapacityPanel({ people, assignments, colors, days, labels, targe
           </tbody>
           <tfoot>
             <tr>
-              <td colSpan={3}>Total</td>
-              <td className="r">{fmtDays(grandTotal)}</td>
-              <td />
+              <td className={TF} colSpan={3}>
+                Total
+              </td>
+              <td className={cx(TF, 'text-right tabular-nums')}>{fmtDays(grandTotal)}</td>
+              <td className={TF} />
             </tr>
           </tfoot>
         </table>
       </div>
-    </section>
+    </Card>
   )
 }

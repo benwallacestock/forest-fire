@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { LinearClient } from '../lib/linear/client'
 import { LINEAR_CLIENT_ID, LINEAR_REDIRECT_URI } from '../lib/linear/config'
 import { beginAuth } from '../lib/linear/oauth'
 import { AUTH_CHANGED, loadLinearAuth, saveLinearAuth } from '../lib/storage/local-storage'
-import { Icon } from './ui'
+import { Button, Field, Input, Modal } from './ui'
 
 /** Fired on window to open the connect dialog, which lives with the header's button. */
 const ASK_FOR_KEY = 'forestfire:ask-for-key'
@@ -39,16 +39,33 @@ export function AuthButton() {
   return (
     <>
       {connected ? (
-        <button className="status-btn" onClick={onSignOut} title="Disconnect from Linear">
-          <span className="at-rest">Linear connected</span>
-          <span className="on-hover">Disconnect</span>
+        <button
+          type="button"
+          className="group inline-flex h-8 items-center gap-2 rounded-full border border-border bg-surface px-3 text-sm font-semibold text-soft transition-colors duration-150 before:size-2 before:rounded-full before:bg-green-fill before:shadow-[0_0_0_3px_var(--color-green-bg)] hover:border-border-strong hover:bg-surface-2 max-[480px]:px-2.5 max-[480px]:text-xs max-[480px]:whitespace-nowrap"
+          onClick={onSignOut}
+          title="Disconnect from Linear"
+        >
+          <span className="group-hover:hidden group-focus-visible:hidden">Linear connected</span>
+          <span className="hidden group-hover:inline group-focus-visible:inline">Disconnect</span>
         </button>
       ) : (
-        <button className="btn sm" onClick={connectLinear}>
+        <Button size="sm" className="max-[480px]:px-2.5 max-[480px]:text-xs" onClick={connectLinear}>
           Connect Linear
-        </button>
+        </Button>
       )}
-      {asking && <ConnectDialog onClose={() => setAsking(false)} />}
+      <Modal
+        open={asking}
+        onOpenChange={setAsking}
+        size="sm"
+        title="Connect Linear"
+        description={
+          LINEAR_CLIENT_ID
+            ? 'Forest Fire only reads from Linear. It never changes anything.'
+            : 'Paste a Linear API key of your own. It only needs read access.'
+        }
+      >
+        <ConnectForm onClose={() => setAsking(false)} />
+      </Modal>
     </>
   )
 }
@@ -56,17 +73,12 @@ export function AuthButton() {
 /**
  * Connects this browser to Linear. Where the build has an OAuth app, signing in with Linear comes first;
  * pasting a personal API key always works, and is checked with Linear before it is kept.
+ * It lives inside the dialog, so it starts afresh each time the dialog opens.
  */
-function ConnectDialog({ onClose }: { onClose: () => void }) {
-  const ref = useRef<HTMLDialogElement | null>(null)
+function ConnectForm({ onClose }: { onClose: () => void }) {
   const [key, setKey] = useState('')
   const [checking, setChecking] = useState(false)
   const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    const el = ref.current
-    if (el && !el.open) el.showModal()
-  }, [])
 
   async function connect(e: React.FormEvent) {
     e.preventDefault()
@@ -77,7 +89,7 @@ function ConnectDialog({ onClose }: { onClose: () => void }) {
     try {
       await new LinearClient({ token, kind: 'apiKey' }).gql<{ viewer: { id: string } }>('{ viewer { id } }')
       saveLinearAuth({ kind: 'apiKey', token })
-      ref.current?.close()
+      onClose()
     } catch {
       setError("Linear didn't accept that key. Check it was copied whole and hasn't been revoked.")
     } finally {
@@ -86,96 +98,71 @@ function ConnectDialog({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <dialog
-      ref={ref}
-      className="modal key-modal"
-      aria-labelledby="key-title"
-      onClose={onClose}
-      // A click on the backdrop lands on the dialog element itself.
-      onClick={(e) => {
-        if (e.target === e.currentTarget) e.currentTarget.close()
-      }}
-    >
-      <div className="modal-head">
-        <div>
-          <h2 id="key-title">Connect Linear</h2>
-          <p>
-            {LINEAR_CLIENT_ID
-              ? 'Forest Fire only reads from Linear. It never changes anything.'
-              : 'Paste a Linear API key of your own. It only needs read access.'}
-          </p>
-        </div>
-        <button type="button" className="icon-btn" aria-label="Close" onClick={() => ref.current?.close()}>
-          <Icon name="x" />
-        </button>
-      </div>
-      <form className="modal-body" onSubmit={connect}>
-        {LINEAR_CLIENT_ID && (
-          <>
-            <button
-              type="button"
-              className="btn key-oauth"
-              onClick={() =>
-                void beginAuth({ clientId: LINEAR_CLIENT_ID!, redirectUri: LINEAR_REDIRECT_URI, scope: 'read' })
-              }
-            >
-              Sign in with Linear
-            </button>
-            <p className="key-or">
-              <span>or use an API key</span>
-            </p>
-          </>
-        )}
-        <ol className="key-steps">
-          <li>
-            In Linear, open{' '}
-            <a href="https://linear.app/settings/account/security" target="_blank" rel="noreferrer">
-              Settings → Security &amp; access
-            </a>
-            .
-          </li>
-          <li>
-            Under <b>Personal API keys</b>, create a key with <b>Read</b> access.
-          </li>
-          <li>Paste it below.</li>
-        </ol>
-        <label className="field">
-          <span className="field-label">API key</span>
-          <input
-            className="input mono"
-            type="password"
-            autoComplete="off"
-            placeholder="lin_api_…"
-            value={key}
-            onChange={(e) => {
-              setKey(e.target.value)
-              setError(null)
-            }}
-            aria-invalid={!!error}
-            autoFocus={!LINEAR_CLIENT_ID}
-          />
-        </label>
-        {error && (
-          <p className="key-error" role="alert">
-            {error}
-          </p>
-        )}
-        <p className="key-note">
-          Either way, the connection stays in this browser and is sent only to Linear. Disconnect to remove it.
-        </p>
-        <div className="btn-row" style={{ justifyContent: 'flex-end' }}>
-          <button type="button" className="btn secondary sm" onClick={() => ref.current?.close()}>
-            Cancel
-          </button>
-          <button
-            type="submit"
-            className={LINEAR_CLIENT_ID ? 'btn secondary sm' : 'btn sm'}
-            disabled={checking || !key.trim()}
+    <form onSubmit={connect}>
+      {LINEAR_CLIENT_ID && (
+        <>
+          <Button
+            className="w-full"
+            onClick={() =>
+              void beginAuth({ clientId: LINEAR_CLIENT_ID!, redirectUri: LINEAR_REDIRECT_URI, scope: 'read' })
+            }
           >
-            {checking ? 'Checking…' : 'Connect'}
-          </button>
-        </div>
-      </form>
-    </dialog>
+            Sign in with Linear
+          </Button>
+          <p className="my-4 flex items-center gap-3 text-xs text-muted before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">
+            <span>or use an API key</span>
+          </p>
+        </>
+      )}
+      <ol className="mb-4 list-decimal pl-5 leading-[1.7] text-soft">
+        <li>
+          In Linear, open{' '}
+          <a href="https://linear.app/settings/account/security" target="_blank" rel="noreferrer" className="link">
+            Settings → Security &amp; access
+          </a>
+          .
+        </li>
+        <li>
+          Under <b>Personal API keys</b>, create a key with <b>Read</b> access.
+        </li>
+        <li>Paste it below.</li>
+      </ol>
+      <Field label="API key" className="mb-3">
+        <Input
+          mono
+          type="password"
+          autoComplete="off"
+          placeholder="lin_api_…"
+          value={key}
+          onChange={(e) => {
+            setKey(e.target.value)
+            setError(null)
+          }}
+          aria-invalid={!!error}
+          autoFocus={!LINEAR_CLIENT_ID}
+        />
+      </Field>
+      {error && (
+        <p className="mb-3 text-red" role="alert">
+          {error}
+        </p>
+      )}
+      <p className="mb-4 text-xs text-muted">
+        Either way, the connection stays in this browser and is sent only to Linear. Disconnect to remove it.
+      </p>
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <Button variant="secondary" size="sm" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button
+          type="submit"
+          variant={LINEAR_CLIENT_ID ? 'secondary' : 'primary'}
+          size="sm"
+          disabled={checking || !key.trim()}
+        >
+          {checking ? 'Checking…' : 'Connect'}
+        </Button>
+      </div>
+    </form>
   )
 }

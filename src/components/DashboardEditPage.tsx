@@ -1,4 +1,6 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { Radio } from '@base-ui/react/radio'
+import { RadioGroup } from '@base-ui/react/radio-group'
+import { type ComponentProps, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { goalColor } from '../lib/dashboard/colors'
 import {
@@ -37,17 +39,58 @@ import { Combobox } from './Combobox'
 import { UnmatchedTicketsModal } from './UnmatchedTicketsModal'
 import {
   Avatar,
+  BackLink,
+  Banner,
+  Button,
+  buttonClass,
+  Card,
+  CardHead,
+  CheckRow,
+  Chip,
   ColorPicker,
+  Container,
+  cx,
   DateRangeInput,
+  Disclosure,
+  EmptyState,
+  Field,
+  FieldLabel,
   fmtDay,
   fmtNum,
+  Helper,
   Icon,
+  IconButton,
+  Input,
+  inputClass,
+  PageHead,
   personColor,
   SaveState,
   Segmented,
+  Textarea,
   WeekDots,
   WeekdayPicker,
 } from './ui'
+
+/* Local pieces shared by the sections of this page. */
+
+/** The gap under a field in a stack of them; the last one has none. */
+const FIELD_GAP = 'mb-6 last:mb-0'
+/** A row of buttons that wraps. */
+const BUTTON_ROW = 'flex flex-wrap items-center gap-2'
+/** A tinted box holding the settings that belong to the choice above it (a goal, the estimate pattern). */
+const SUB_PANEL = 'mt-3 rounded-md border border-border bg-surface-2 p-4'
+/** The quiet second half of a field's label: "regular expression". */
+const LABEL_NOTE = 'font-medium text-muted'
+
+/** A rule between the parts of a card. */
+function Divider() {
+  return <hr className="my-6 h-px border-0 bg-border" />
+}
+
+/** Small print whose spacing the caller sets (the shared `Helper` always sits 8px under a control). */
+function Note({ error, className, ...props }: ComponentProps<'div'> & { error?: boolean }) {
+  return <div className={cx('text-xs', error ? 'text-red' : 'text-muted', className)} {...props} />
+}
 
 const SCOPE_CHOICES: { mode: LinearScope['mode']; title: string; sub: string }[] = [
   { mode: 'milestone', title: 'Milestone', sub: 'One milestone in a project' },
@@ -107,59 +150,55 @@ function FilterField({
 
   return (
     <>
-      <label className="field">
-        <span className="field-label">
-          Filter label <span className="opt">optional</span>
-        </span>
-        <input
-          className="input"
+      <Field label="Filter label" optional className={FIELD_GAP}>
+        <Input
           value={scope.label ?? ''}
           onChange={(e) => onChange(scope.filter, e.target.value)}
           placeholder="e.g. Backend urgent items"
         />
-      </label>
-      <div className="field">
-        <label className="field-label" htmlFor="filter-json">
+      </Field>
+      <div className={cx('min-w-0', FIELD_GAP)}>
+        <label className="mb-2 flex items-baseline gap-2 text-sm font-semibold text-text" htmlFor="filter-json">
           Linear issue filter (JSON)
         </label>
-        <textarea
+        <Textarea
           id="filter-json"
-          className="textarea mono"
+          mono
           rows={10}
           value={text}
           onChange={(e) => commit(e.target.value)}
           spellCheck={false}
           aria-invalid={!!error}
         />
-        {error && <div className="helper error">This isn't valid JSON yet: {error}</div>}
-        <div className="helper">
+        {error && <Helper error>This isn't valid JSON yet: {error}</Helper>}
+        <Helper>
           Uses Linear's <code>IssueFilter</code> syntax — <code>and</code>/<code>or</code>, <code>team</code>,{' '}
           <code>project</code>, <code>cycle</code>, <code>state</code>, <code>labels</code>, <code>assignee</code>,{' '}
           <code>priority</code>, dates.{' '}
           <a
+            className="link"
             href="https://developers.linear.app/docs/graphql/working-with-the-graphql-api"
             target="_blank"
             rel="noopener"
           >
             Linear's docs
           </a>
-        </div>
+        </Helper>
       </div>
-      <div className="field">
-        <span className="field-label">Start from an example</span>
-        <div className="btn-row">
+      <Field as="div" label="Start from an example" className={FIELD_GAP}>
+        <div className={BUTTON_ROW}>
           {FILTER_PRESETS.map((p) => (
-            <button
+            <Button
               key={p.label}
-              type="button"
-              className="btn secondary sm"
+              variant="secondary"
+              size="sm"
               onClick={() => commit(JSON.stringify(p.filter, null, 2))}
             >
               {p.label}
-            </button>
+            </Button>
           ))}
         </div>
-      </div>
+      </Field>
     </>
   )
 }
@@ -195,68 +234,55 @@ function AssignmentEditor({
   }
 
   return (
-    <div className={`acc flat ${open ? 'open' : ''}`}>
-      <button type="button" className="acc-head" onClick={() => setOpen(!open)} aria-expanded={open}>
-        <Avatar name={person.name} color={color} />
-        <span className="acc-main">
-          <span className="acc-title" style={{ display: 'block' }}>
-            {person.name || 'Unnamed'}
-          </span>
-          <span className="acc-sub">
-            {periods.length === 0
-              ? 'Whole project, usual week'
-              : `${periods.length} custom period${periods.length === 1 ? '' : 's'}`}
-          </span>
-        </span>
-        <span className="acc-chev">
-          <Icon name="chevronDown" />
-        </span>
-      </button>
-
-      {open && (
-        <div className="acc-body">
-          {periods.length === 0 ? (
-            <p className="muted" style={{ fontSize: 13 }}>
-              On the project for the whole window, working their usual week. Add a period if they join late, leave
-              early, or work different days for a stretch.
-            </p>
-          ) : (
-            <div className="row-list">
-              {periods.map((p, i) => (
-                <div className="row-item" key={i}>
-                  <DateRangeInput size="sm" start={p.start} end={p.end} onChange={(r) => updatePeriod(i, r)} />
-                  <WeekdayPicker
-                    size="sm"
-                    value={p.weeklySchedule ?? person.weeklySchedule}
-                    onChange={(next) => updatePeriod(i, { weeklySchedule: next })}
-                  />
-                  <span className="grow" />
-                  <button
-                    type="button"
-                    className="icon-btn danger"
-                    onClick={() => removePeriod(i)}
-                    aria-label="Remove period"
-                    title="Remove period"
-                  >
-                    <Icon name="x" />
-                  </button>
-                </div>
-              ))}
+    <Disclosure
+      flat
+      open={open}
+      onOpenChange={setOpen}
+      lead={<Avatar name={person.name} color={color} />}
+      title={person.name || 'Unnamed'}
+      sub={
+        periods.length === 0
+          ? 'Whole project, usual week'
+          : `${periods.length} custom period${periods.length === 1 ? '' : 's'}`
+      }
+    >
+      {periods.length === 0 ? (
+        <p className="mb-3 text-sm text-muted">
+          On the project for the whole window, working their usual week. Add a period if they join late, leave early, or
+          work different days for a stretch.
+        </p>
+      ) : (
+        <div className="mb-3 flex flex-col gap-2">
+          {periods.map((p, i) => (
+            <div
+              className="flex flex-wrap items-center gap-3 rounded-sm border border-border bg-surface-2 py-2 pr-2 pl-3"
+              key={i}
+            >
+              <DateRangeInput size="sm" start={p.start} end={p.end} onChange={(r) => updatePeriod(i, r)} />
+              <WeekdayPicker
+                size="sm"
+                value={p.weeklySchedule ?? person.weeklySchedule}
+                onChange={(next) => updatePeriod(i, { weeklySchedule: next })}
+              />
+              <span className="min-w-0 flex-1" />
+              <IconButton danger onClick={() => removePeriod(i)} aria-label="Remove period" title="Remove period">
+                <Icon name="x" />
+              </IconButton>
             </div>
-          )}
-          <div className="btn-row">
-            <button type="button" className="btn secondary sm" onClick={addPeriod}>
-              <Icon name="plus" /> Add period
-            </button>
-            {periods.length > 0 && (
-              <button type="button" className="btn ghost sm" onClick={clearPeriods}>
-                Reset to whole project
-              </button>
-            )}
-          </div>
+          ))}
         </div>
       )}
-    </div>
+      <div className={BUTTON_ROW}>
+        <Button variant="secondary" size="sm" onClick={addPeriod}>
+          <Icon name="plus" /> Add period
+        </Button>
+        {periods.length > 0 && (
+          <Button variant="ghost" size="sm" onClick={clearPeriods}>
+            Reset to whole project
+          </Button>
+        )}
+      </div>
+    </Disclosure>
   )
 }
 
@@ -275,6 +301,7 @@ function DateField({
   value,
   min,
   onCommit,
+  className,
   ...rest
 }: {
   value: string
@@ -287,7 +314,7 @@ function DateField({
     <input
       {...rest}
       type="date"
-      className="input"
+      className={cx(inputClass, className)}
       value={draft}
       min={min}
       onChange={(e) => {
@@ -334,14 +361,14 @@ function ScopeFilterRow({
   const options = useMemo(() => fieldOptions(issues, filter.field), [issues, filter.field])
   const remaining = options.filter((o) => !filter.values.includes(o))
   return (
-    <div className="filter-row">
+    <div className="mb-2 flex flex-wrap items-start gap-2">
       <span id={fieldLabelId} className="sr-only">
         Field
       </span>
       <span id={valueLabelId} className="sr-only">
         Add a {fieldName.toLowerCase()}
       </span>
-      <div className="filter-field">
+      <div className="flex-[0_0_160px] max-sm:flex-[1_1_100%]">
         <Combobox
           labelId={fieldLabelId}
           options={SCOPE_FIELDS.map((f) => ({ value: f.field, label: f.label }))}
@@ -352,6 +379,7 @@ function ScopeFilterRow({
         />
       </div>
       <Segmented
+        className="mt-[3px]"
         label={`${fieldName} is or is not`}
         value={filter.exclude ? 'not' : 'is'}
         options={[
@@ -360,12 +388,16 @@ function ScopeFilterRow({
         ]}
         onChange={(v) => onChange({ ...filter, exclude: v === 'not' || undefined })}
       />
-      <div className="filter-values">
+      <div className="flex min-h-10 min-w-0 flex-[1_1_260px] flex-wrap items-center gap-2">
         {filter.values.map((v) => (
-          <span className="chip removable" key={v}>
+          <span
+            className="inline-flex h-7 items-center gap-1.5 rounded-full border border-border bg-surface pr-1 pl-2.5 text-xs font-semibold whitespace-nowrap text-text"
+            key={v}
+          >
             {v}
             <button
               type="button"
+              className="inline-grid size-[18px] place-items-center rounded-full text-muted hover:bg-sunken hover:text-text"
               aria-label={`Remove ${v}`}
               onClick={() => onChange({ ...filter, values: filter.values.filter((x) => x !== v) })}
             >
@@ -373,7 +405,7 @@ function ScopeFilterRow({
             </button>
           </span>
         ))}
-        <div className="filter-add">
+        <div className="max-w-60 min-w-[150px] flex-[1_1_150px]">
           <Combobox
             labelId={valueLabelId}
             options={remaining.map((o) => ({ value: o, label: o }))}
@@ -393,15 +425,14 @@ function ScopeFilterRow({
           />
         </div>
       </div>
-      <button
-        type="button"
-        className="icon-btn"
+      <IconButton
+        className="mt-[3px]"
         aria-label={`Remove ${fieldName} filter`}
         title="Remove filter"
         onClick={onRemove}
       >
         <Icon name="x" />
-      </button>
+      </IconButton>
     </div>
   )
 }
@@ -469,16 +500,16 @@ function ScopeLinesField({
   }
   const add = (filters: ScopeFilter[]) => commit([...lines, { id: crypto.randomUUID(), filters }])
   return (
-    <div className="field">
-      <span className="field-label">Goals</span>
-      <div className="helper" style={{ marginTop: 0, marginBottom: 'var(--s-3)' }}>
+    <div className={cx('min-w-0', FIELD_GAP)}>
+      <FieldLabel>Goals</FieldLabel>
+      <Note className="mb-3">
         A goal is a set of tickets and a date to hit them by. Pick the tickets by stacking filters on any Linear field —
         a goal with no filters is every ticket. Goals are done <strong>in order</strong>: the team finishes the first,
         then moves on to the next. The forecast runs the team's pace through them in turn, so the dashboard shows when
         each one lands.
-      </div>
+      </Note>
       {cached.length === 0 && (
-        <div className={`helper ${tickets.error ? 'error' : ''}`} style={{ marginBottom: 'var(--s-3)' }}>
+        <Note error={!!tickets.error} className="mt-2 mb-3">
           {tickets.loading
             ? 'Loading tickets from Linear…'
             : tickets.error
@@ -488,29 +519,30 @@ function ScopeLinesField({
                 : tickets.ready
                   ? "No tickets found here yet, so there's nothing to pick from."
                   : 'Choose what to track above — the pickers list the milestones, labels, people and statuses found on its tickets.'}
-        </div>
+        </Note>
       )}
       {cached.length > 0 && missingScopeFields(cached) && (
-        <div className="helper error" style={{ marginBottom: 'var(--s-3)' }}>
+        <Note error className="mt-2 mb-3">
           Labels, assignees, projects and cycles aren't loaded yet — refresh the dashboard, then come back.
-        </div>
+        </Note>
       )}
 
       {lines.map((line, idx) => {
         const filters = lineFilters(line)
         const matched = cached.filter((iss) => matchesLine(iss, line))
+        const dueId = `goal-due-${line.id}`
         return (
-          <div className="sub-panel scope-line" key={line.id}>
-            <div className="scope-line-head">
+          <div className={SUB_PANEL} key={line.id}>
+            <div className="mb-3 flex items-center gap-3 max-sm:flex-wrap">
               <span
-                className="goal-num"
+                className="grid size-[18px] shrink-0 place-items-center rounded-full text-2xs font-bold text-white tabular-nums"
                 style={{ background: goalColor(line.color, idx) }}
                 title={`Done ${idx === 0 ? 'first' : `after goal ${idx}`}`}
               >
                 {idx + 1}
               </span>
-              <input
-                className="input"
+              <Input
+                className="min-w-[120px] flex-[1_1_220px] font-semibold"
                 value={line.label ?? ''}
                 placeholder={scopeLineLabel(line)}
                 aria-label="Goal name"
@@ -521,54 +553,51 @@ function ScopeLinesField({
                 onChange={(color) => setLine(line.id, { color, filters })}
                 label={`Colour for ${scopeLineLabel(line)} on the chart`}
               />
-              <label className="goal-due">
+              <label className="inline-flex shrink-0 items-center gap-2 text-sm text-muted" htmlFor={dueId}>
                 <span>Due</span>
                 <DateField
+                  id={dueId}
+                  className="w-[150px]! font-medium"
                   value={lineTargetDate(cfg, line)}
                   min={cfg.startDate}
                   onCommit={(v) => setLine(line.id, { targetDate: v, filters })}
                 />
               </label>
               {lines.length > 1 && (
-                <span className="goal-move">
-                  <button
-                    type="button"
-                    className="icon-btn"
+                <span className="inline-flex shrink-0">
+                  <IconButton
                     disabled={idx === 0}
                     aria-label={`Move ${scopeLineLabel(line)} earlier`}
                     title="Do this goal earlier"
                     onClick={() => move(idx, idx - 1)}
                   >
-                    <span className="flip">
+                    <span className="inline-flex rotate-180">
                       <Icon name="chevronDown" />
                     </span>
-                  </button>
-                  <button
-                    type="button"
-                    className="icon-btn"
+                  </IconButton>
+                  <IconButton
                     disabled={idx === lines.length - 1}
                     aria-label={`Move ${scopeLineLabel(line)} later`}
                     title="Do this goal later"
                     onClick={() => move(idx, idx + 1)}
                   >
                     <Icon name="chevronDown" />
-                  </button>
+                  </IconButton>
                 </span>
               )}
-              <button
-                type="button"
-                className="icon-btn danger"
+              <IconButton
+                danger
                 aria-label={`Remove goal ${scopeLineLabel(line)}`}
                 title="Remove goal"
                 onClick={() => remove(line.id)}
               >
                 <Icon name="trash" />
-              </button>
+              </IconButton>
             </div>
             {idx > 0 && lineTargetDate(cfg, line) < lineTargetDate(cfg, lines[idx - 1]) && (
-              <div className="helper error" style={{ marginTop: 0, marginBottom: 'var(--s-3)' }}>
+              <Note error className="mb-3">
                 This is due before the goal above it, but goals are done in order. Move it up, or change a date.
-              </div>
+              </Note>
             )}
             {filters.map((f, i) => (
               <ScopeFilterRow
@@ -580,10 +609,10 @@ function ScopeLinesField({
                 onRemove={() => setLine(line.id, { filters: filters.filter((_, j) => j !== i) })}
               />
             ))}
-            <div className="scope-line-foot">
-              <button
-                type="button"
-                className="btn ghost sm"
+            <div className="flex items-center justify-between gap-3">
+              <Button
+                variant="ghost"
+                size="sm"
                 onClick={() => {
                   const unused =
                     SCOPE_FIELDS.find((sf) => !filters.some((f) => f.field === sf.field)) ?? SCOPE_FIELDS[0]
@@ -591,9 +620,9 @@ function ScopeLinesField({
                 }}
               >
                 <Icon name="plus" /> {filters.length ? 'And…' : 'Add filter'}
-              </button>
+              </Button>
               {cached.length > 0 && (
-                <span className="muted num scope-line-count">
+                <span className="text-xs whitespace-nowrap text-muted tabular-nums">
                   {matched.length} ticket{matched.length === 1 ? '' : 's'} · {pts(matched)} pts
                 </span>
               )}
@@ -612,10 +641,10 @@ function ScopeLinesField({
         )
       })}
 
-      <div className="btn-row" style={{ marginTop: lines.length ? 'var(--s-3)' : 0 }}>
-        <button type="button" className="btn secondary sm" onClick={() => add([{ field: 'priority', values: [] }])}>
+      <div className={cx(BUTTON_ROW, lines.length > 0 && 'mt-3')}>
+        <Button variant="secondary" size="sm" onClick={() => add([{ field: 'priority', values: [] }])}>
           <Icon name="plus" /> Add goal
-        </button>
+        </Button>
       </div>
     </div>
   )
@@ -623,6 +652,40 @@ function ScopeLinesField({
 
 const PACE_DAY: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric', month: 'short' }
 const daysApart = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000)
+
+/** The strip under a goal that the pace figures sit in. */
+const PACE_BOX = 'mt-3 border-t border-dashed border-border pt-3 text-muted'
+const PACE_TRACK = 'h-2.5 overflow-hidden rounded-full bg-sunken'
+const PACE_FILL = 'block h-full rounded-full'
+const PACE_FIGURE = 'font-semibold text-text'
+
+/** A dot on the date line, and in its key: hollow for the goal's date, filled for where the pace lands. */
+function PaceMark({
+  kind,
+  bad,
+  className,
+  style,
+}: {
+  kind: 'due' | 'lands'
+  bad?: boolean
+  className?: string
+  style?: React.CSSProperties
+}) {
+  return (
+    <i
+      className={cx(
+        'inline-block size-2.5 rounded-full border-2 align-[-1px]',
+        kind === 'due'
+          ? 'border-text bg-surface'
+          : bad
+            ? 'border-surface bg-red ring-1 ring-red'
+            : 'border-surface bg-green ring-1 ring-green',
+        className,
+      )}
+      style={style}
+    />
+  )
+}
 
 /**
  * Under a goal: the pace its date needs drawn against the pace the team has
@@ -650,11 +713,13 @@ function GoalPace({
   onUse: (date: string) => void
 }) {
   if (!plan || !hasTickets) return null
-  if (plan.remaining <= 0) return <div className="goal-pace note">Everything in this goal has shipped.</div>
-  if (!hasTeam) return <div className="goal-pace note">Pick the team below to see the pace this date needs.</div>
+  if (plan.remaining <= 0) return <div className={cx(PACE_BOX, 'text-sm')}>Everything in this goal has shipped.</div>
+  if (!hasTeam)
+    return <div className={cx(PACE_BOX, 'text-sm')}>Pick the team below to see the pace this date needs.</div>
 
   const tight = plan.needed === null || (recentPace !== null && plan.needed > recentPace)
-  const tone = tight ? 'bad' : recentPace !== null ? 'good' : ''
+  // Red when the date asks for more than the team has managed, green when it asks for less, grey until there's a pace.
+  const needFill = tight ? 'bg-red' : recentPace !== null ? 'bg-green' : 'bg-faint'
   const scale = Math.max(plan.needed ?? 0, recentPace ?? 0) || 1
   const width = (v: number) => `${Math.max(2, (v / scale) * 100)}%`
 
@@ -669,33 +734,36 @@ function GoalPace({
   const days = (n: number) => `${n} working day${n === 1 ? '' : 's'}`
 
   return (
-    <div className={`goal-pace ${tone}`}>
+    <div className={cx(PACE_BOX, 'text-xs')}>
       <div
-        className="pace-bars"
+        className="grid grid-cols-[max-content_minmax(60px,1fr)_max-content] items-center gap-x-3 gap-y-1.5"
         role="img"
         aria-label={`Pace needed ${plan.needed === null ? "can't be met" : fmtNum(plan.needed)} points per person-day; the team over the ${over} ${recentPace === null ? 'not measured' : fmtNum(recentPace)}`}
       >
-        <span className="pace-label">Pace this date needs</span>
-        <span className="pace-track">
-          <i className="need" style={{ width: plan.needed === null ? '100%' : width(plan.needed) }} />
+        <span>Pace this date needs</span>
+        <span className={PACE_TRACK}>
+          <i
+            className={cx(PACE_FILL, needFill)}
+            style={{ width: plan.needed === null ? '100%' : width(plan.needed) }}
+          />
         </span>
-        <span className="pace-value num">
+        <span className="tabular-nums">
           {plan.needed === null ? (
             'no working time left'
           ) : (
             <>
-              <b>{fmtNum(plan.needed)}</b> pts / person-day
+              <b className={PACE_FIGURE}>{fmtNum(plan.needed)}</b> pts / person-day
             </>
           )}
         </span>
-        <span className="pace-label">Team, {over}</span>
-        <span className="pace-track">
-          {recentPace !== null && <i className="had" style={{ width: width(recentPace) }} />}
+        <span>Team, {over}</span>
+        <span className={PACE_TRACK}>
+          {recentPace !== null && <i className={cx(PACE_FILL, 'bg-text')} style={{ width: width(recentPace) }} />}
         </span>
-        <span className="pace-value num">
+        <span className="tabular-nums">
           {recentPace !== null ? (
             <>
-              <b>{fmtNum(recentPace)}</b> pts / person-day
+              <b className={PACE_FIGURE}>{fmtNum(recentPace)}</b> pts / person-day
             </>
           ) : measuring ? (
             'measuring…'
@@ -704,24 +772,36 @@ function GoalPace({
           )}
         </span>
       </div>
-      <div className="pace-sub num">
+      <div className="mt-1.5 text-faint tabular-nums">
         {fmtNum(plan.remaining)} pts left · {fmtNum(plan.personDays)} person-days before the date
       </div>
 
       {plan.realistic && (
-        <div className="pace-dates">
-          <div className="pace-line" aria-hidden="true">
-            <i className="gap" style={{ left: at(gapFrom), width: `calc(${at(gapTo)} - ${at(gapFrom)})` }} />
-            <i className="mark due" style={{ left: at(due) }} />
-            <i className="mark lands" style={{ left: at(plan.realistic) }} />
+        <div className="mt-3">
+          <div
+            className="relative mx-1.5 h-3.5 before:absolute before:-inset-x-1.5 before:top-1.5 before:h-0.5 before:rounded-full before:bg-border-strong"
+            aria-hidden="true"
+          >
+            <i
+              className={cx('absolute top-[5px] h-1 rounded-full', tight ? 'bg-red' : 'bg-green')}
+              style={{ left: at(gapFrom), width: `calc(${at(gapTo)} - ${at(gapFrom)})` }}
+            />
+            <PaceMark kind="due" className="absolute top-0.5 -translate-x-1/2" style={{ left: at(due) }} />
+            <PaceMark
+              kind="lands"
+              bad={tight}
+              className="absolute top-0.5 -translate-x-1/2"
+              style={{ left: at(plan.realistic) }}
+            />
           </div>
-          <div className="pace-key">
+          <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-2">
             <span>Today</span>
             <span>
-              <i className="mark due" /> Due {fmtDay(due, PACE_DAY)}
+              <PaceMark kind="due" /> Due {fmtDay(due, PACE_DAY)}
             </span>
             <span>
-              <i className="mark lands" /> At the team's pace: <b>{fmtDay(plan.realistic, PACE_DAY)}</b>
+              <PaceMark kind="lands" bad={tight} /> At the team's pace:{' '}
+              <b className={PACE_FIGURE}>{fmtDay(plan.realistic, PACE_DAY)}</b>
               {plan.lateBy !== null && plan.lateBy !== 0 && (
                 <>
                   {' '}
@@ -730,9 +810,9 @@ function GoalPace({
               )}
             </span>
             {late && (
-              <button type="button" className="btn ghost sm" onClick={() => onUse(plan.realistic as string)}>
+              <Button variant="ghost" size="sm" className="ml-auto" onClick={() => onUse(plan.realistic as string)}>
                 Use {fmtDay(plan.realistic, PACE_DAY)}
-              </button>
+              </Button>
             )}
           </div>
         </div>
@@ -740,6 +820,11 @@ function GoalPace({
     </div>
   )
 }
+
+/** The cells of the table that tries the estimate pattern on a few tickets. */
+const PREVIEW_TH = 'border-b border-border px-2 py-1 text-xs font-semibold text-muted'
+const PREVIEW_TD = 'border-b border-border px-2 py-1.5'
+const PREVIEW_NUM = 'text-right whitespace-nowrap tabular-nums'
 
 /** Where estimates come from: Linear's field, or a number pulled out of each ticket's text. */
 function EstimateSourceField({
@@ -783,8 +868,8 @@ function EstimateSourceField({
     : []
 
   return (
-    <div className="field">
-      <span className="field-label">Estimates</span>
+    <div className={cx('min-w-0', FIELD_GAP)}>
+      <FieldLabel>Estimates</FieldLabel>
       <Segmented
         label="Where estimates come from"
         value={source ? 'text' : 'linear'}
@@ -796,13 +881,24 @@ function EstimateSourceField({
       />
 
       {source && (
-        <div className="sub-panel">
-          <label className="field">
-            <span className="field-label">
-              Pattern <span className="opt">regular expression</span>
-            </span>
-            <input
-              className="input mono"
+        <div className={SUB_PANEL}>
+          <Field
+            className={FIELD_GAP}
+            label={
+              <>
+                Pattern <span className={LABEL_NOTE}>regular expression</span>
+              </>
+            }
+            error={compiled && !compiled.ok ? <>Not a valid pattern: {compiled.error}</> : undefined}
+            helper={
+              <>
+                Searched in each ticket's title and description, ignoring case. The number in the first
+                <code>( )</code> group becomes the estimate.
+              </>
+            }
+          >
+            <Input
+              mono
               value={source.pattern}
               onChange={(e) => onChange({ ...source, pattern: e.target.value })}
               spellCheck={false}
@@ -811,113 +907,97 @@ function EstimateSourceField({
               aria-invalid={compiled ? !compiled.ok : undefined}
               placeholder="estimate:\s*(\d+)"
             />
-            {compiled && !compiled.ok ? (
-              <div className="helper error">Not a valid pattern: {compiled.error}</div>
-            ) : (
-              <div className="helper">
-                Searched in each ticket's title and description, ignoring case. The number in the first
-                <code>( )</code> group becomes the estimate.
-              </div>
-            )}
-          </label>
+          </Field>
 
-          <div className="field">
-            <span className="field-label">Start from an example</span>
-            <div className="btn-row">
+          <Field as="div" label="Start from an example" className={FIELD_GAP}>
+            <div className={BUTTON_ROW}>
               {ESTIMATE_EXAMPLES.map((ex) => (
-                <button
+                <Button
                   key={ex.label}
-                  type="button"
-                  className="btn secondary sm"
+                  variant="secondary"
+                  size="sm"
                   onClick={() => onChange({ ...source, pattern: ex.pattern })}
                 >
                   {ex.label}
-                </button>
+                </Button>
               ))}
             </div>
-          </div>
+          </Field>
 
-          <label className="check-row">
-            <input
-              type="checkbox"
-              checked={!!source.fallbackToLinear}
-              onChange={(e) => onChange({ ...source, fallbackToLinear: e.target.checked || undefined })}
-            />
-            <span>
-              Use Linear's estimate when a ticket has no match
-              <span className="helper" style={{ display: 'block', marginTop: 2 }}>
-                Off: unmatched tickets count as unestimated, so the two scales never mix.
-              </span>
+          <CheckRow
+            checked={!!source.fallbackToLinear}
+            onChange={(e) => onChange({ ...source, fallbackToLinear: e.target.checked || undefined })}
+          >
+            Use Linear's estimate when a ticket has no match
+            <span className="mt-0.5 block text-xs text-muted">
+              Off: unmatched tickets count as unestimated, so the two scales never mix.
             </span>
-          </label>
+          </CheckRow>
 
           {compiled?.ok && (
-            <div className="preview">
+            <div className="mt-4 border-t border-border pt-4 text-sm">
               {!preview ? (
-                <div className="muted">
+                <div className="text-muted">
                   Open the dashboard once to load its tickets, then come back to test the pattern here.
                 </div>
               ) : (
                 <>
-                  <div className="preview-head">
-                    <strong className="num">
+                  <div className="mb-2">
+                    <strong className="font-bold tabular-nums">
                       {preview.matched} of {preview.rows.length}
                     </strong>{' '}
                     tickets match
                     {preview.missingText && (
-                      <span className="helper error" style={{ margin: 0 }}>
-                        {' '}
-                        · descriptions not loaded yet — refresh the dashboard
-                      </span>
+                      <span className="text-xs text-red"> · descriptions not loaded yet — refresh the dashboard</span>
                     )}
                   </div>
                   {preview.ambiguous > 0 && (
-                    <div className="helper error">
+                    <Helper error>
                       {preview.ambiguous} ticket{preview.ambiguous === 1 ? ' has' : 's have'} more than one match with
                       different numbers. The first one in the ticket is used. To pick a particular one, put its label in
                       the pattern, e.g. <code>sheet estimate:\W*(\d+(?:[.,]\d+)?)</code>.
-                    </div>
+                    </Helper>
                   )}
-                  <table className="preview-table">
+                  <table className="w-full border-collapse">
                     <thead>
                       <tr>
-                        <th>Ticket</th>
-                        <th className="r">From text</th>
-                        <th className="r">Linear</th>
+                        <th className={cx(PREVIEW_TH, 'text-left')}>Ticket</th>
+                        <th className={cx(PREVIEW_TH, 'text-right whitespace-nowrap')}>From text</th>
+                        <th className={cx(PREVIEW_TH, 'text-right whitespace-nowrap')}>Linear</th>
                       </tr>
                     </thead>
                     <tbody>
                       {sample.map(({ iss, found, from, others }) => (
                         <tr key={iss.id}>
-                          <td>
-                            <span className="muted num">{iss.identifier}</span> {iss.title}
-                            {from && <div className="preview-from">Used: “{from}”</div>}
+                          <td className={cx(PREVIEW_TD, 'w-full max-w-0 truncate')}>
+                            <span className="text-muted tabular-nums">{iss.identifier}</span> {iss.title}
+                            {from && <div className="mt-0.5 truncate text-xs text-muted">Used: “{from}”</div>}
                             {others.map((o, i) => (
-                              <div key={i} className="preview-from miss">
+                              <div key={i} className="mt-0.5 truncate text-xs text-red">
                                 Ignored: “{o.line}”
                               </div>
                             ))}
                           </td>
-                          <td className={`r num ${found === null ? 'miss' : ''}`}>
+                          <td className={cx(PREVIEW_TD, PREVIEW_NUM, found === null && 'font-semibold text-red')}>
                             {found === null ? 'no match' : found}
                           </td>
-                          <td className="r num muted">{iss.estimate ?? '–'}</td>
+                          <td className={cx(PREVIEW_TD, PREVIEW_NUM, 'text-muted')}>{iss.estimate ?? '–'}</td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                   {preview.rows.length > sample.length && (
-                    <div className="helper">
+                    <Helper>
                       Showing {sample.length} of {preview.rows.length}, problems first.
                       {unmatched.length > 0 && (
                         <>
                           {' '}
-                          <button type="button" className="link-btn" onClick={() => setShowUnmatched(true)}>
+                          <button type="button" className="link" onClick={() => setShowUnmatched(true)}>
                             See all {unmatched.length} unmatched
                           </button>
                         </>
                       )}
-                    </div>
+                    </Helper>
                   )}
                   {showUnmatched && (
                     <UnmatchedTicketsModal
@@ -939,7 +1019,7 @@ function EstimateSourceField({
 
 const todayISO = () => new Date().toISOString().slice(0, 10)
 const addDaysISO = (iso: string, n: number) => {
-  const d = new Date(iso + 'T00:00:00')
+  const d = new Date(`${iso}T00:00:00`)
   d.setDate(d.getDate() + n)
   return d.toISOString().slice(0, 10)
 }
@@ -1163,310 +1243,309 @@ export function DashboardEditPage() {
   // A new dashboard isn't saved until it has a name, so there's nothing to open before then.
   const canOpen = cfg.name.trim().length > 0 && !!scopeId
   const openButton = (
-    <button
-      className="btn"
+    <Button
       onClick={() => navigate(`/dashboards/${cfg.id}`)}
       disabled={!canOpen}
       title={canOpen ? undefined : !scopeId ? 'Choose what to track first' : 'Give it a title first'}
     >
       View dashboard <Icon name="arrowRight" />
-    </button>
+    </Button>
   )
 
   return (
-    <main className="container narrow">
-      <Link to={id ? `/dashboards/${id}` : '/'} className="back-link">
-        <Icon name="arrowLeft" size={14} /> {id ? 'Back to dashboard' : 'Dashboards'}
-      </Link>
-      <div className="page-head">
-        <div>
-          <h1>{id ? 'Edit dashboard' : 'New dashboard'}</h1>
-          <div className="lede">
-            <SaveState flash={savedFlash} />
-          </div>
-        </div>
+    <Container narrow>
+      <BackLink to={id ? `/dashboards/${id}` : '/'}>{id ? 'Back to dashboard' : 'Dashboards'}</BackLink>
+      <PageHead title={id ? 'Edit dashboard' : 'New dashboard'} lede={<SaveState flash={savedFlash} />}>
         {openButton}
-      </div>
+      </PageHead>
 
       {!isAuthed && (
-        <div className="banner warn">
-          <Icon name="alert" />
-          <div className="banner-body">
-            <strong>Linear isn't connected.</strong> Teams, projects and milestones can't load until it is.
-          </div>
-          <button type="button" className="btn secondary sm" onClick={connectLinear}>
-            Connect Linear
-          </button>
-        </div>
+        <Banner
+          tone="warn"
+          icon="alert"
+          action={
+            <Button variant="secondary" size="sm" onClick={connectLinear}>
+              Connect Linear
+            </Button>
+          }
+        >
+          <strong className="font-bold">Linear isn't connected.</strong> Teams, projects and milestones can't load until
+          it is.
+        </Banner>
       )}
       {teamsError && (
-        <div className="banner error" role="alert">
-          <Icon name="alert" />
-          <div className="banner-body">Couldn't load teams: {teamsError}</div>
-        </div>
+        <Banner tone="error" icon="alert">
+          Couldn't load teams: {teamsError}
+        </Banner>
       )}
 
-      <section className="card">
-        <div className="card-head">
-          <div className="head-main">
-            <span className="step-num">1</span>
-            <div>
-              <h2>What to track</h2>
-              <p>Choose where the issues come from in Linear.</p>
-            </div>
-          </div>
-        </div>
+      <div className="space-y-4">
+        <Card>
+          <CardHead step={1} title="What to track" sub="Choose where the issues come from in Linear." />
 
-        <div className="field">
-          <div className="choice-grid" role="radiogroup" aria-label="Scope type">
-            {SCOPE_CHOICES.map((c) => (
-              <button
-                key={c.mode}
-                type="button"
-                role="radio"
-                aria-checked={cfg.scope.mode === c.mode}
-                className="choice"
-                onClick={() => pickMode(c.mode)}
-              >
-                <span className="choice-title">{c.title}</span>
-                <span className="choice-sub">{c.sub}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {cfg.scope.mode === 'filter' && (
-          <FilterField scope={cfg.scope} onChange={(filter, label) => setScope({ mode: 'filter', filter, label })} />
-        )}
-
-        {cfg.scope.mode !== 'filter' && (
-          <div className="field-grid" style={{ marginBottom: 0 }}>
-            <div className="field">
-              <span className="field-label" id="scope-team">
-                Team
-              </span>
-              <Combobox
-                labelId="scope-team"
-                options={(teams ?? []).map((t) => ({ value: t.id, label: t.name, hint: t.key }))}
-                value={teamId ?? ''}
-                onChange={pickTeam}
-                disabled={!teams}
-                loading={isAuthed && !teams && !teamsError}
-                placeholder={teams ? 'Choose a team…' : isAuthed ? 'Loading teams…' : 'Connect Linear to load teams'}
-                searchPlaceholder="Search teams…"
-              />
-            </div>
-
-            {(cfg.scope.mode === 'milestone' || cfg.scope.mode === 'project') && (
-              <div className="field">
-                <span className="field-label" id="scope-project">
-                  Project
-                </span>
-                <Combobox
-                  labelId="scope-project"
-                  options={projects.map((p) => ({
-                    value: p.id,
-                    label: p.name,
-                    hint: p.targetDate ? `due ${fmtDay(p.targetDate)}` : undefined,
-                  }))}
-                  value={(cfg.scope as { projectId?: string }).projectId ?? ''}
-                  onChange={pickProject}
-                  disabled={!teamId || scopeLoading}
-                  loading={scopeLoading}
-                  placeholder={
-                    scopeLoading ? 'Loading projects…' : teamId ? 'Choose a project…' : 'Choose a team first'
-                  }
-                  searchPlaceholder="Search projects…"
-                />
-              </div>
-            )}
-
-            {cfg.scope.mode === 'milestone' && (
-              <div className="field">
-                <span className="field-label" id="scope-milestone">
-                  Milestone
-                </span>
-                <Combobox
-                  labelId="scope-milestone"
-                  options={milestones.map((m) => ({
-                    value: m.id,
-                    label: m.name,
-                    hint: m.targetDate ? `due ${fmtDay(m.targetDate)}` : undefined,
-                  }))}
-                  value={cfg.scope.milestoneId}
-                  onChange={pickMilestone}
-                  disabled={!projId || msLoading}
-                  loading={msLoading}
-                  placeholder={
-                    msLoading ? 'Loading milestones…' : projId ? 'Choose a milestone…' : 'Choose a project first'
-                  }
-                  searchPlaceholder="Search milestones…"
-                />
-              </div>
-            )}
-
-            {cfg.scope.mode === 'cycle' && (
-              <div className="field">
-                <span className="field-label" id="scope-cycle">
-                  Cycle
-                </span>
-                <Combobox
-                  labelId="scope-cycle"
-                  options={cycles.map((c) => ({
-                    value: c.id,
-                    label: c.name ?? `Cycle ${c.number}`,
-                    hint: `${fmtDay(c.startsAt.slice(0, 10))} – ${fmtDay(c.endsAt.slice(0, 10))}`,
-                  }))}
-                  value={cfg.scope.cycleId}
-                  onChange={pickCycle}
-                  disabled={!teamId || scopeLoading}
-                  loading={scopeLoading}
-                  placeholder={scopeLoading ? 'Loading cycles…' : teamId ? 'Choose a cycle…' : 'Choose a team first'}
-                  searchPlaceholder="Search cycles…"
-                />
-              </div>
-            )}
-          </div>
-        )}
-
-        <hr className="divider" />
-        <EstimateSourceField
-          cfg={cfg}
-          tickets={tickets}
-          onChange={(next) => setCfg({ ...cfg, estimateFromText: next })}
-        />
-
-        <hr className="divider" />
-        <ScopeLinesField
-          cfg={cfg}
-          tickets={tickets}
-          people={people}
-          onChange={(next, targetDate) => setCfg({ ...cfg, scopeLines: next, targetDate })}
-        />
-      </section>
-
-      <section className="card">
-        <div className="card-head">
-          <div className="head-main">
-            <span className="step-num">2</span>
-            <div>
-              <h2>Name and start date</h2>
-              <p>Filled in from Linear when you pick a scope — change anything you like.</p>
-            </div>
-          </div>
-        </div>
-
-        <label className="field">
-          <span className="field-label">Title</span>
-          <input
-            className="input lg"
-            value={cfg.name}
-            onChange={(e) => setCfg({ ...cfg, name: e.target.value })}
-            placeholder="e.g. Checkout · Beta launch"
-          />
-        </label>
-
-        <div className="field">
-          <span className="field-label" id="start-date-label">
-            Start date
-          </span>
-          <div className="inline-row">
-            <DateField
-              style={{ width: 170 }}
-              aria-labelledby="start-date-label"
-              value={cfg.startDate}
-              onCommit={(v) => setCfg({ ...cfg, startDate: v })}
-            />
-            <span className="chip num">
-              <Icon name="calendar" size={13} />
-              {workingDayCount} working day{workingDayCount === 1 ? '' : 's'} to {fmtDay(cfg.targetDate)}
-            </span>
-          </div>
-          <div className="helper">
-            When work begins. The dates to hit are set on the goals above; the last goal's date ends the dashboard.
-          </div>
-        </div>
-      </section>
-
-      <section className="card">
-        <div className="card-head">
-          <div className="head-main">
-            <span className="step-num">3</span>
-            <div>
-              <h2>Team</h2>
-              <p>Who's working on this. Their schedules and time off set the expected pace.</p>
-            </div>
-          </div>
-          <Link to="/people" className="btn ghost sm">
-            Manage people <Icon name="arrowRight" size={14} />
-          </Link>
-        </div>
-
-        {people.length === 0 ? (
-          <div className="empty compact">
-            <span className="empty-icon">
-              <Icon name="users" size={20} />
-            </span>
-            <strong>No people yet</strong>
-            <div>Add your team once on the People page, then pick them here.</div>
-            <Link to="/people" className="btn secondary">
-              Go to People
-            </Link>
-          </div>
-        ) : (
-          <>
-            <div className="people-checklist">
-              {people.map((p, i) => (
-                <label key={p.id} className={`people-check ${isSelected(p.id) ? 'checked' : ''}`}>
-                  <input type="checkbox" checked={isSelected(p.id)} onChange={() => togglePerson(p.id)} />
-                  <Avatar name={p.name} color={personColor(i)} />
-                  <span className="who">
-                    <span className="name" style={{ display: 'block' }}>
-                      {p.name || 'Unnamed'}
-                    </span>
-                    <span className="sub">
-                      <WeekDots value={p.weeklySchedule} /> {p.weeklySchedule.length} days
-                    </span>
+          <div className={cx('min-w-0', FIELD_GAP)}>
+            <RadioGroup
+              className="grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-2"
+              aria-label="Scope type"
+              value={cfg.scope.mode}
+              onValueChange={(mode) => pickMode(mode as LinearScope['mode'])}
+            >
+              {SCOPE_CHOICES.map((c) => (
+                <Radio.Root
+                  key={c.mode}
+                  value={c.mode}
+                  nativeButton
+                  render={<button type="button" />}
+                  className={cx(
+                    'group flex flex-col items-start gap-0.5 rounded-sm border border-border-strong bg-surface p-3 text-left',
+                    'transition-[border-color,background-color,box-shadow] duration-150',
+                    'not-data-checked:hover:border-faint not-data-checked:hover:bg-surface-2',
+                    'data-checked:border-accent data-checked:bg-accent-soft data-checked:ring-1 data-checked:ring-accent',
+                  )}
+                >
+                  <span className="flex items-center gap-2 text-sm font-semibold group-data-checked:text-accent-hover">
+                    {c.title}
                   </span>
-                  <span className="tick">
-                    <Icon name="check" size={12} />
-                  </span>
-                </label>
+                  <span className="text-xs text-muted">{c.sub}</span>
+                </Radio.Root>
               ))}
-            </div>
+            </RadioGroup>
+          </div>
 
-            {cfg.peopleAssignments.length > 0 && (
-              <>
-                <hr className="divider" />
-                <div style={{ marginBottom: 'var(--s-3)' }}>
-                  <h3>Involvement</h3>
-                  <p className="muted" style={{ fontSize: 13, margin: '2px 0 0' }}>
-                    Everyone counts for the whole project by default. Open a person to limit when they're on it.
-                  </p>
-                </div>
-                {cfg.peopleAssignments.map((a) => {
-                  const idx = people.findIndex((p) => p.id === a.personId)
-                  if (idx < 0) return null
+          {cfg.scope.mode === 'filter' && (
+            <FilterField scope={cfg.scope} onChange={(filter, label) => setScope({ mode: 'filter', filter, label })} />
+          )}
+
+          {cfg.scope.mode !== 'filter' && (
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
+              <Field as="div" label="Team" labelId="scope-team">
+                <Combobox
+                  labelId="scope-team"
+                  options={(teams ?? []).map((t) => ({ value: t.id, label: t.name, hint: t.key }))}
+                  value={teamId ?? ''}
+                  onChange={pickTeam}
+                  disabled={!teams}
+                  loading={isAuthed && !teams && !teamsError}
+                  placeholder={teams ? 'Choose a team…' : isAuthed ? 'Loading teams…' : 'Connect Linear to load teams'}
+                  searchPlaceholder="Search teams…"
+                />
+              </Field>
+
+              {(cfg.scope.mode === 'milestone' || cfg.scope.mode === 'project') && (
+                <Field as="div" label="Project" labelId="scope-project">
+                  <Combobox
+                    labelId="scope-project"
+                    options={projects.map((p) => ({
+                      value: p.id,
+                      label: p.name,
+                      hint: p.targetDate ? `due ${fmtDay(p.targetDate)}` : undefined,
+                    }))}
+                    value={(cfg.scope as { projectId?: string }).projectId ?? ''}
+                    onChange={pickProject}
+                    disabled={!teamId || scopeLoading}
+                    loading={scopeLoading}
+                    placeholder={
+                      scopeLoading ? 'Loading projects…' : teamId ? 'Choose a project…' : 'Choose a team first'
+                    }
+                    searchPlaceholder="Search projects…"
+                  />
+                </Field>
+              )}
+
+              {cfg.scope.mode === 'milestone' && (
+                <Field as="div" label="Milestone" labelId="scope-milestone">
+                  <Combobox
+                    labelId="scope-milestone"
+                    options={milestones.map((m) => ({
+                      value: m.id,
+                      label: m.name,
+                      hint: m.targetDate ? `due ${fmtDay(m.targetDate)}` : undefined,
+                    }))}
+                    value={cfg.scope.milestoneId}
+                    onChange={pickMilestone}
+                    disabled={!projId || msLoading}
+                    loading={msLoading}
+                    placeholder={
+                      msLoading ? 'Loading milestones…' : projId ? 'Choose a milestone…' : 'Choose a project first'
+                    }
+                    searchPlaceholder="Search milestones…"
+                  />
+                </Field>
+              )}
+
+              {cfg.scope.mode === 'cycle' && (
+                <Field as="div" label="Cycle" labelId="scope-cycle">
+                  <Combobox
+                    labelId="scope-cycle"
+                    options={cycles.map((c) => ({
+                      value: c.id,
+                      label: c.name ?? `Cycle ${c.number}`,
+                      hint: `${fmtDay(c.startsAt.slice(0, 10))} – ${fmtDay(c.endsAt.slice(0, 10))}`,
+                    }))}
+                    value={cfg.scope.cycleId}
+                    onChange={pickCycle}
+                    disabled={!teamId || scopeLoading}
+                    loading={scopeLoading}
+                    placeholder={scopeLoading ? 'Loading cycles…' : teamId ? 'Choose a cycle…' : 'Choose a team first'}
+                    searchPlaceholder="Search cycles…"
+                  />
+                </Field>
+              )}
+            </div>
+          )}
+
+          <Divider />
+          <EstimateSourceField
+            cfg={cfg}
+            tickets={tickets}
+            onChange={(next) => setCfg({ ...cfg, estimateFromText: next })}
+          />
+
+          <Divider />
+          <ScopeLinesField
+            cfg={cfg}
+            tickets={tickets}
+            people={people}
+            onChange={(next, targetDate) => setCfg({ ...cfg, scopeLines: next, targetDate })}
+          />
+        </Card>
+
+        <Card>
+          <CardHead
+            step={2}
+            title="Name and start date"
+            sub="Filled in from Linear when you pick a scope — change anything you like."
+          />
+
+          <Field label="Title" className={FIELD_GAP}>
+            <Input
+              lg
+              value={cfg.name}
+              onChange={(e) => setCfg({ ...cfg, name: e.target.value })}
+              placeholder="e.g. Checkout · Beta launch"
+            />
+          </Field>
+
+          <Field
+            as="div"
+            label="Start date"
+            labelId="start-date-label"
+            className={FIELD_GAP}
+            helper="When work begins. The dates to hit are set on the goals above; the last goal's date ends the dashboard."
+          >
+            <div className="flex flex-wrap items-center gap-3">
+              <DateField
+                className="w-[170px]!"
+                aria-labelledby="start-date-label"
+                value={cfg.startDate}
+                onCommit={(v) => setCfg({ ...cfg, startDate: v })}
+              />
+              <Chip className="tabular-nums">
+                <Icon name="calendar" size={13} />
+                {workingDayCount} working day{workingDayCount === 1 ? '' : 's'} to {fmtDay(cfg.targetDate)}
+              </Chip>
+            </div>
+          </Field>
+        </Card>
+
+        <Card>
+          <CardHead
+            step={3}
+            title="Team"
+            sub="Who's working on this. Their schedules and time off set the expected pace."
+          >
+            <Link to="/people" className={buttonClass('ghost', 'sm')}>
+              Manage people <Icon name="arrowRight" size={14} />
+            </Link>
+          </CardHead>
+
+          {people.length === 0 ? (
+            <EmptyState compact icon="users" title="No people yet">
+              <div>Add your team once on the People page, then pick them here.</div>
+              <Link to="/people" className={cx(buttonClass('secondary'), 'mt-3')}>
+                Go to People
+              </Link>
+            </EmptyState>
+          ) : (
+            <>
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-2">
+                {people.map((p, i) => {
+                  const checked = isSelected(p.id)
                   return (
-                    <AssignmentEditor
-                      key={a.personId}
-                      person={people[idx]}
-                      color={personColor(idx)}
-                      assignment={a}
-                      onChange={(next) => updateAssignment(a.personId, next)}
-                    />
+                    <label
+                      key={p.id}
+                      className={cx(
+                        'relative flex cursor-pointer items-center gap-3 rounded-sm border p-3',
+                        'transition-[border-color,background-color,box-shadow] duration-150',
+                        'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent',
+                        checked
+                          ? 'border-accent bg-accent-soft ring-1 ring-accent'
+                          : 'border-border-strong bg-surface hover:border-faint hover:bg-surface-2',
+                      )}
+                    >
+                      <input
+                        type="checkbox"
+                        className="pointer-events-none absolute opacity-0"
+                        checked={checked}
+                        onChange={() => togglePerson(p.id)}
+                      />
+                      <Avatar name={p.name} color={personColor(i)} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-semibold">{p.name || 'Unnamed'}</span>
+                        <span className="flex items-center gap-1.5 text-xs whitespace-nowrap text-muted">
+                          <WeekDots value={p.weeklySchedule} /> {p.weeklySchedule.length} days
+                        </span>
+                      </span>
+                      <span
+                        className={cx(
+                          'grid size-5 shrink-0 place-items-center rounded-full border-[1.5px] transition-colors duration-150',
+                          checked ? 'border-accent bg-accent text-white' : 'border-border-strong text-transparent',
+                        )}
+                      >
+                        <Icon name="check" size={12} />
+                      </span>
+                    </label>
                   )
                 })}
-              </>
-            )}
-          </>
-        )}
-      </section>
+              </div>
 
-      <div className="page-head" style={{ marginTop: 'var(--s-5)', marginBottom: 0, alignItems: 'center' }}>
-        <SaveState flash={savedFlash} />
+              {cfg.peopleAssignments.length > 0 && (
+                <>
+                  <Divider />
+                  <div className="mb-3">
+                    <h3 className="text-base font-semibold">Involvement</h3>
+                    <p className="mt-0.5 text-sm text-muted">
+                      Everyone counts for the whole project by default. Open a person to limit when they're on it.
+                    </p>
+                  </div>
+                  <div className="space-y-2">
+                    {cfg.peopleAssignments.map((a) => {
+                      const idx = people.findIndex((p) => p.id === a.personId)
+                      if (idx < 0) return null
+                      return (
+                        <AssignmentEditor
+                          key={a.personId}
+                          person={people[idx]}
+                          color={personColor(idx)}
+                          assignment={a}
+                          onChange={(next) => updateAssignment(a.personId, next)}
+                        />
+                      )
+                    })}
+                  </div>
+                </>
+              )}
+            </>
+          )}
+        </Card>
+      </div>
+
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
+        <div className="min-w-0 flex-[1_1_320px]">
+          <SaveState flash={savedFlash} />
+        </div>
         {openButton}
       </div>
-    </main>
+    </Container>
   )
 }

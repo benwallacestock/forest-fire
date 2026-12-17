@@ -11,7 +11,7 @@ import { loadDashboards, loadLinearAuth } from '../lib/storage/local-storage'
 import { connectLinear } from './AuthButton'
 import { GoalsPanel } from './GoalsPanel'
 import { SnapshotCard } from './SnapshotCard'
-import { Icon } from './ui'
+import { Button, buttonClass, cx, Icon } from './ui'
 
 export const REPO_URL = 'https://github.com/benwallacestock/forest-fire'
 
@@ -38,6 +38,37 @@ const POINTS: { icon: Parameters<typeof Icon>[0]['name']; title: string; body: s
   },
 ]
 
+/** The flame in its ember square: the app's mark, in the top bar and above the landing page's headline. */
+export function BrandMark({ size = 'md' }: { size?: 'sm' | 'md' }) {
+  return (
+    <span
+      className={cx(
+        'grid shrink-0 place-items-center bg-[linear-gradient(145deg,#f97316,#c2410c)] text-white shadow-[inset_0_-1px_0_rgba(0,0,0,0.12)]',
+        size === 'sm' ? 'size-6 rounded-[7px]' : 'size-7 rounded-sm',
+      )}
+    >
+      <Icon name="flame" size={size === 'sm' ? 14 : 16} />
+    </span>
+  )
+}
+
+const HOW_STEP = 'relative min-h-9 pt-0.5 pl-[52px] text-lg leading-[1.55] text-soft'
+
+/** The number in a filled circle before each set-up step. */
+function StepNumber({ n }: { n: number }) {
+  return (
+    <span
+      className="absolute top-0 left-0 grid size-[34px] place-items-center rounded-full bg-text text-base font-bold text-white"
+      aria-hidden="true"
+    >
+      {n}
+    </span>
+  )
+}
+
+const SECTION_TITLE = 'text-center text-3xl font-bold tracking-tight'
+const CTA_ROW = 'mt-8 flex flex-wrap justify-center gap-3'
+
 /** What Forest Fire is, shown to anyone who hasn't set it up yet. The dashboard on it is the real thing, fed made-up tickets. */
 export function LandingPage() {
   const connected = !!loadLinearAuth()
@@ -55,40 +86,39 @@ export function LandingPage() {
 
   const start =
     hasDashboards || connected ? (
-      <Link to={hasDashboards ? '/' : '/dashboards/new'} className="btn lg">
+      <Link to={hasDashboards ? '/' : '/dashboards/new'} className={buttonClass('primary', 'lg')}>
         {hasDashboards ? 'Open your dashboards' : 'Create a dashboard'}
       </Link>
     ) : (
-      <button type="button" className="btn lg" onClick={connectLinear}>
+      <Button size="lg" onClick={connectLinear}>
         Connect Linear
-      </button>
+      </Button>
     )
 
   return (
-    <main className="landing">
-      <section className="landing-hero">
-        <p className="landing-eyebrow">
-          <span className="brand-mark">
-            <Icon name="flame" size={14} />
-          </span>{' '}
-          Burnup dashboards for Linear
+    <main className="mx-auto max-w-[1120px] px-6 pt-18 pb-24 max-[560px]:pt-12">
+      <section className="mx-auto max-w-[780px] text-center">
+        <p className="mb-6 inline-flex items-center gap-2 text-sm font-semibold text-soft">
+          <BrandMark size="sm" /> Burnup dashboards for Linear
         </p>
-        <h1>Know if you'll hit the date while there's still time to do something about it.</h1>
-        <p className="landing-lede">
+        <h1 className="text-hero leading-[1.06] font-bold tracking-[-0.035em] text-balance">
+          Know if you'll hit the date while there's still time to do something about it.
+        </h1>
+        <p className="mx-auto mt-6 max-w-[620px] text-xl leading-[1.55] text-pretty text-soft max-[560px]:text-lg">
           Forest Fire turns a Linear project, milestone or cycle into a burnup that forecasts when each goal lands,
           measured against the days your team really has.
         </p>
-        <div className="landing-cta">
+        <div className={CTA_ROW}>
           {start}
-          <a className="btn secondary lg" href={REPO_URL} target="_blank" rel="noreferrer">
+          <a className={buttonClass('secondary', 'lg')} href={REPO_URL} target="_blank" rel="noreferrer">
             View on GitHub
           </a>
         </div>
-        <p className="landing-small">Free and open source. No account, no server: it runs in your browser.</p>
+        <p className="mt-4 text-sm text-muted">Free and open source. No account, no server: it runs in your browser.</p>
       </section>
 
-      <section className="landing-demo" aria-label="A sample dashboard">
-        <p className="landing-demo-note">A live sample with made-up tickets. Hover the chart.</p>
+      <section className="mt-16" aria-label="A sample dashboard">
+        <p className="mb-3 text-center text-sm text-muted">A live sample with made-up tickets. Hover the chart.</p>
         <SnapshotCard
           title={sample.config.name}
           snapshot={sample.snapshot}
@@ -105,42 +135,48 @@ export function LandingPage() {
         />
       </section>
 
-      <section className="landing-points">
+      <section className="mt-20 grid grid-cols-4 gap-x-6 gap-y-8 max-[900px]:grid-cols-2 max-[560px]:grid-cols-1">
         {POINTS.map((p) => (
-          <div key={p.title} className="landing-point">
-            <span className="landing-point-icon">
+          <div key={p.title}>
+            <span className="inline-grid size-9 place-items-center rounded-[10px] bg-accent-soft text-accent">
               <Icon name={p.icon} size={18} />
             </span>
-            <h3>{p.title}</h3>
-            <p>{p.body}</p>
+            <h3 className="mt-3 mb-2 text-lg font-bold tracking-tight">{p.title}</h3>
+            <p className="leading-[1.55] text-soft">{p.body}</p>
           </div>
         ))}
       </section>
 
-      <section className="landing-how">
-        <h2>Set up in a couple of minutes</h2>
-        <ol>
-          <li>
-            <b>Connect Linear.</b> Sign in, or paste a read-only API key of your own. Forest Fire never writes to
-            Linear.
+      <section className="mx-auto mt-[88px] max-w-[720px]">
+        <h2 className={SECTION_TITLE}>Set up in a couple of minutes</h2>
+        <ol className="mt-8 grid gap-4">
+          <li className={HOW_STEP}>
+            <StepNumber n={1} />
+            <b className="text-text">Connect Linear.</b> Sign in, or paste a read-only API key of your own. Forest Fire
+            never writes to Linear.
           </li>
-          <li>
-            <b>Pick what to track.</b> A project, a milestone, a cycle, or any filter, split into goals with dates.
+          <li className={HOW_STEP}>
+            <StepNumber n={2} />
+            <b className="text-text">Pick what to track.</b> A project, a milestone, a cycle, or any filter, split into
+            goals with dates.
           </li>
-          <li>
-            <b>Add the team.</b> Who's on it, their working week and their time off.
+          <li className={HOW_STEP}>
+            <StepNumber n={3} />
+            <b className="text-text">Add the team.</b> Who's on it, their working week and their time off.
           </li>
         </ol>
       </section>
 
-      <section className="landing-private">
-        <Icon name="lock" size={18} />
+      <section className="mx-auto mt-16 flex max-w-[720px] gap-4 rounded-lg border border-border bg-surface p-6">
+        <span className="mt-0.5 shrink-0 text-accent">
+          <Icon name="lock" size={18} />
+        </span>
         <div>
-          <h3>Your data stays with you</h3>
-          <p>
+          <h3 className="mb-1 text-lg font-bold">Your data stays with you</h3>
+          <p className="leading-[1.55] text-soft">
             There is no Forest Fire server. Your Linear connection, dashboards and team are kept in this browser, and
             the only place anything is sent is Linear. The code is{' '}
-            <a href={REPO_URL} target="_blank" rel="noreferrer">
+            <a href={REPO_URL} target="_blank" rel="noreferrer" className="link">
               open on GitHub
             </a>
             .
@@ -148,9 +184,9 @@ export function LandingPage() {
         </div>
       </section>
 
-      <section className="landing-end">
-        <h2>See where your project is heading</h2>
-        <div className="landing-cta">{start}</div>
+      <section className="mt-[88px] text-center">
+        <h2 className={SECTION_TITLE}>See where your project is heading</h2>
+        <div className={CTA_ROW}>{start}</div>
       </section>
     </main>
   )

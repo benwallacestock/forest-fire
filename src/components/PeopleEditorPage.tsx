@@ -7,10 +7,23 @@ import type { Person } from '../lib/people/types'
 import { deletePerson, loadPeople, upsertPerson } from '../lib/storage/local-storage'
 import {
   Avatar,
+  Button,
+  Card,
+  CardHead,
   ConfirmButton,
+  Container,
+  cx,
   DateRangeInput,
+  Disclosure,
+  EmptyState,
+  Field,
+  FieldLabel,
   fmtNum,
+  Helper,
   Icon,
+  IconButton,
+  Input,
+  PageHead,
   personColor,
   SaveState,
   Segmented,
@@ -110,6 +123,20 @@ function TimeOffFields({
 }
 
 const WEEKDAY_INITIALS = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
+const WEEKDAY_NAMES = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
+
+const KEY_ITEM = 'inline-flex items-center gap-1.5'
+const SWATCH =
+  'inline-flex h-3.5 w-[22px] overflow-hidden rounded-xs shadow-[inset_0_0_0_1px_var(--color-border-strong)]'
+
+// One half of a day in the calendar: the morning on the left, the afternoon on the right.
+const HALF =
+  'absolute inset-y-0.5 grid place-items-center text-[9.5px] font-bold tracking-[0.04em] not-italic transition-colors duration-80'
+// Taken off: filled. Pointing at the day shows its name.
+const HALF_ON = 'w-1/2 bg-accent group-hover:text-white hover:bg-accent-hover'
+// Still worked: pointing at the day names both halves, with the one under the pointer picked out.
+const HALF_FREE =
+  'w-[calc(50%-3px)] group-hover:bg-sunken group-hover:text-muted group-hover:hover:bg-accent-border group-hover:hover:text-accent-hover'
 
 /** Every date from one day to another, either way round, inclusive. */
 function daysBetween(a: string, b: string): string[] {
@@ -177,23 +204,28 @@ function TimeOffCalendar({ person, onChange }: { person: Person; onChange: (holi
     // Weeks start on Monday.
     const lead = (start.getDay() + 6) % 7
     return (
-      <div className="cal-month" key={offset}>
-        <div className="cal-title">{start.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</div>
-        <div className="cal-grid">
+      <div key={offset}>
+        <div className="mb-2 text-sm font-semibold">
+          {start.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}
+        </div>
+        {/* No gap between days, so time off that runs on reads as one bar. */}
+        <div className="grid grid-cols-[repeat(7,48px)] gap-x-0 gap-y-1 select-none">
           {WEEKDAY_INITIALS.map((w, i) => (
-            <span key={`w${i}`} className="cal-dow">
+            <span key={WEEKDAY_NAMES[i]} className="grid h-[22px] place-items-center text-2xs font-semibold text-faint">
               {w}
             </span>
           ))}
           {Array.from({ length: lead }, (_, i) => (
-            <span key={`l${i}`} />
+            <span key={`lead-${WEEKDAY_NAMES[i]}`} />
           ))}
           {Array.from({ length: days }, (_, i) => {
             const date = new Date(start.getFullYear(), start.getMonth(), i + 1)
             const iso = toISO(date)
             const works = person.weeklySchedule.includes(date.getDay())
             const off = halvesOff(person.holidays, iso)
-            const state = !works ? 'rest' : off.am && off.pm ? 'off' : off.am ? 'half am' : off.pm ? 'half pm' : ''
+            const whole = works && off.am && off.pm
+            const half = works && off.am !== off.pm
+            const isToday = iso === today
             const label = date.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
             // Time off that runs on from the day before, or into the day after, on the same row joins into one bar.
             const beside = (by: number, half: 'am' | 'pm') => {
@@ -210,7 +242,11 @@ function TimeOffCalendar({ person, onChange }: { person: Person; onChange: (holi
               <button
                 key={iso}
                 type="button"
-                className={`cal-day ${state} ${iso === today ? 'today' : ''}`}
+                className={cx(
+                  'group relative h-[34px] border-0 bg-transparent p-0 text-sm tabular-nums',
+                  'focus-visible:rounded-sm focus-visible:-outline-offset-2',
+                  works ? 'text-text' : 'text-faint opacity-55',
+                )}
                 disabled={!works}
                 aria-pressed={works ? off.am || off.pm : undefined}
                 aria-label={`${label}${!works ? ', not a working day' : off.am && off.pm ? ', off' : off.am ? ', morning off' : off.pm ? ', afternoon off' : ''}`}
@@ -230,7 +266,15 @@ function TimeOffCalendar({ person, onChange }: { person: Person; onChange: (holi
               >
                 {works && (
                   <i
-                    className={`am ${off.am ? 'on' : ''} ${joinsLeft ? '' : 'cap-l'} ${off.pm ? '' : 'cap-r'}`}
+                    className={cx(
+                      HALF,
+                      'left-0',
+                      off.am
+                        ? cx(HALF_ON, !joinsLeft && 'rounded-l-sm', !off.pm && 'rounded-r-sm')
+                        : cx(HALF_FREE, 'ml-0.5 rounded-l-sm'),
+                      // A half day keeps its half named.
+                      off.am && half ? 'text-white' : 'text-transparent',
+                    )}
                     title="Morning"
                     aria-hidden="true"
                   >
@@ -239,14 +283,35 @@ function TimeOffCalendar({ person, onChange }: { person: Person; onChange: (holi
                 )}
                 {works && (
                   <i
-                    className={`pm ${off.pm ? 'on' : ''} ${off.am ? '' : 'cap-l'} ${joinsRight ? '' : 'cap-r'}`}
+                    className={cx(
+                      HALF,
+                      'right-0',
+                      off.pm
+                        ? cx(HALF_ON, !off.am && 'rounded-l-sm', !joinsRight && 'rounded-r-sm')
+                        : cx(HALF_FREE, 'mr-0.5 rounded-r-sm'),
+                      off.pm && half ? 'text-white' : 'text-transparent',
+                    )}
                     title="Afternoon"
                     aria-hidden="true"
                   >
                     PM
                   </i>
                 )}
-                <span>{i + 1}</span>
+                {/* The number sits over both halves and lets clicks through to them. On a half day it moves into
+                    the half that's still worked, so it never straddles the fill. */}
+                <span
+                  className={cx(
+                    'pointer-events-none relative block',
+                    works && 'group-hover:opacity-0',
+                    whole && 'font-semibold text-white',
+                    half && 'text-xs font-semibold',
+                    half && (off.am ? 'pl-[50%]' : 'pr-[50%]'),
+                    isToday && !whole && 'text-accent',
+                    isToday && !whole && !half && 'font-extrabold',
+                  )}
+                >
+                  {i + 1}
+                </span>
               </button>
             )
           })}
@@ -256,39 +321,40 @@ function TimeOffCalendar({ person, onChange }: { person: Person; onChange: (holi
   }
 
   return (
-    <div className="cal">
-      <div className="cal-nav">
-        <button type="button" className="icon-btn" onClick={() => step(-1)} aria-label="Earlier months" title="Earlier">
+    <div className="mb-3">
+      <div className="mb-1 flex gap-1">
+        <IconButton onClick={() => step(-1)} aria-label="Earlier months" title="Earlier">
           <Icon name="chevronLeft" />
-        </button>
-        <button type="button" className="icon-btn" onClick={() => step(1)} aria-label="Later months" title="Later">
+        </IconButton>
+        <IconButton onClick={() => step(1)} aria-label="Later months" title="Later">
           <Icon name="chevronRight" />
-        </button>
+        </IconButton>
       </div>
-      <ul className="cal-key" aria-label="How time off is shown">
-        <li>
-          <span className="cal-swatch">
-            <i className="on" />
-            <i />
+      {/* The key: the left half of a day is its morning, the right half its afternoon. */}
+      <ul className="mb-3 flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted" aria-label="How time off is shown">
+        <li className={KEY_ITEM}>
+          <span className={SWATCH}>
+            <i className="flex-1 bg-accent" />
+            <i className="flex-1" />
           </span>{' '}
           Morning off
         </li>
-        <li>
-          <span className="cal-swatch">
-            <i />
-            <i className="on" />
+        <li className={KEY_ITEM}>
+          <span className={SWATCH}>
+            <i className="flex-1" />
+            <i className="flex-1 bg-accent" />
           </span>{' '}
           Afternoon off
         </li>
-        <li>
-          <span className="cal-swatch">
-            <i className="on" />
-            <i className="on" />
+        <li className={KEY_ITEM}>
+          <span className={SWATCH}>
+            <i className="flex-1 bg-accent" />
+            <i className="flex-1 bg-accent" />
           </span>{' '}
           Whole day off
         </li>
       </ul>
-      <div className="cal-months">
+      <div className="flex flex-wrap items-start gap-x-8 gap-y-4">
         {month(0)}
         {month(1)}
       </div>
@@ -315,63 +381,59 @@ function PersonCard({
   const totalHolidayDays = sorted.reduce((sum, r) => sum + workingDaysOff(person, r), 0)
 
   return (
-    <div className={`acc ${expanded ? 'open' : ''}`}>
-      <button type="button" className="acc-head" onClick={onToggle} aria-expanded={expanded}>
-        <Avatar name={person.name} color={color} size="lg" />
-        <span className="acc-main">
-          <span className={`acc-title ${person.name ? '' : 'placeholder'}`} style={{ display: 'block' }}>
-            {person.name || 'New person'}
-          </span>
-          <span className="acc-sub">
-            <WeekDots value={person.weeklySchedule} />
-            {person.weeklySchedule.length} days a week
-            {totalHolidayDays > 0 && <span>· {fmtDayCount(totalHolidayDays)} off booked</span>}
-          </span>
-        </span>
-        <span className="acc-chev">
-          <Icon name="chevronDown" />
-        </span>
-      </button>
-
-      {expanded && (
-        <div className="acc-body">
-          <label className="field">
-            <span className="field-label">Name</span>
-            <input
-              className="input"
-              style={{ maxWidth: 360 }}
-              value={person.name}
-              onChange={(e) => onChange({ ...person, name: e.target.value })}
-              placeholder="e.g. Ben W-S"
-              autoFocus={!person.name}
-            />
-          </label>
-          <div className="field">
-            <span className="field-label">Usual working week</span>
-            <WeekdayPicker
-              value={person.weeklySchedule}
-              onChange={(next) => onChange({ ...person, weeklySchedule: next })}
-            />
-          </div>
-          <div className="field">
-            <span className="field-label">
+    <Disclosure
+      open={expanded}
+      onOpenChange={onToggle}
+      lead={<Avatar name={person.name} color={color} size="lg" />}
+      title={person.name || <span className="text-faint">New person</span>}
+      sub={
+        <>
+          <WeekDots value={person.weeklySchedule} />
+          {person.weeklySchedule.length} days a week
+          {totalHolidayDays > 0 && <span>· {fmtDayCount(totalHolidayDays)} off booked</span>}
+        </>
+      }
+    >
+      <div className="space-y-6">
+        <Field label="Name">
+          <Input
+            className="max-w-[360px]"
+            value={person.name}
+            onChange={(e) => onChange({ ...person, name: e.target.value })}
+            placeholder="e.g. Ben W-S"
+            autoFocus={!person.name}
+          />
+        </Field>
+        <Field as="div" label="Usual working week">
+          <WeekdayPicker
+            value={person.weeklySchedule}
+            onChange={(next) => onChange({ ...person, weeklySchedule: next })}
+          />
+        </Field>
+        <Field
+          as="div"
+          label={
+            <>
               Time off
-              {sorted.length > 0 && <span className="opt">{fmtDayCount(totalHolidayDays)} of work</span>}
-            </span>
-            <TimeOffCalendar person={person} onChange={(holidays) => onChange({ ...person, holidays })} />
-            <div className="helper" style={{ marginTop: 0 }}>
-              Point at a day and click <b>AM</b> or <b>PM</b> to take that half off; click it again to give it back.
-              Drag across days to take them off whole.
-            </div>
-          </div>
-          <div className="acc-foot">
-            <ConfirmButton className="btn danger sm" confirmLabel="Click again to remove" onConfirm={onRemove}>
-              <Icon name="trash" /> Remove person
-            </ConfirmButton>
-          </div>
+              {sorted.length > 0 && (
+                <span className="font-medium text-muted">{fmtDayCount(totalHolidayDays)} of work</span>
+              )}
+            </>
+          }
+        >
+          <TimeOffCalendar person={person} onChange={(holidays) => onChange({ ...person, holidays })} />
+          <Helper className="mt-0!">
+            Point at a day and click <b>AM</b> or <b>PM</b> to take that half off; click it again to give it back. Drag
+            across days to take them off whole.
+          </Helper>
+        </Field>
+        <div className="flex justify-end border-t border-border pt-4">
+          <ConfirmButton size="sm" confirmLabel="Click again to remove" onConfirm={onRemove}>
+            <Icon name="trash" /> Remove person
+          </ConfirmButton>
         </div>
-      )}
-    </div>
+      </div>
+    </Disclosure>
   )
 }
 
@@ -403,62 +465,81 @@ function BulkAddPanel({
   const allSelected = selected.size === people.length
 
   return (
-    <section className="card" style={{ marginBottom: 'var(--s-4)' }}>
-      <div className="card-head">
-        <div>
-          <h2>Add time off for several people</h2>
-          <p>Bank holidays, company days, a team offsite — add it once.</p>
-        </div>
-        <button type="button" className="icon-btn" onClick={onClose} aria-label="Close" title="Close">
+    <Card className="mb-4">
+      <CardHead
+        title="Add time off for several people"
+        sub="Bank holidays, company days, a team offsite — add it once."
+      >
+        <IconButton onClick={onClose} aria-label="Close" title="Close">
           <Icon name="x" />
-        </button>
-      </div>
-      <div className="field">
-        <span className="field-label">Dates</span>
+        </IconButton>
+      </CardHead>
+      <Field
+        as="div"
+        className="mb-6"
+        label="Dates"
+        helper={
+          <>
+            {formatRange(range)}. AM/PM set where the time off starts and ends — pick PM on the first day or AM on the
+            last for a half day.
+          </>
+        }
+      >
         <TimeOffFields range={range} onChange={setRange} />
-        <div className="helper">
-          {formatRange(range)}. AM/PM set where the time off starts and ends — pick PM on the first day or AM on the
-          last for a half day.
-        </div>
-      </div>
-      <div className="field">
-        <span className="field-label" style={{ justifyContent: 'space-between' }}>
+      </Field>
+      <div className="mb-6 min-w-0">
+        <FieldLabel className="justify-between">
           Who
-          <button type="button" className="btn ghost sm" onClick={allSelected ? selectNone : selectAll}>
+          <Button variant="ghost" size="sm" onClick={allSelected ? selectNone : selectAll}>
             {allSelected ? 'Clear all' : 'Select all'}
-          </button>
-        </span>
-        <div className="people-checklist">
-          {people.map((p, i) => (
-            <label key={p.id} className={`people-check ${selected.has(p.id) ? 'checked' : ''}`}>
-              <input type="checkbox" checked={selected.has(p.id)} onChange={() => toggle(p.id)} />
-              <Avatar name={p.name} color={personColor(i)} />
-              <span className="who">
-                <span className="name" style={{ display: 'block' }}>
-                  {p.name || 'Unnamed'}
+          </Button>
+        </FieldLabel>
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-2">
+          {people.map((p, i) => {
+            const checked = selected.has(p.id)
+            return (
+              <label
+                key={p.id}
+                className={cx(
+                  'relative flex cursor-pointer items-center gap-3 rounded-sm border p-3 transition-[border-color,background-color,box-shadow] duration-150',
+                  'has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent',
+                  checked
+                    ? 'border-accent bg-accent-soft shadow-[0_0_0_1px_var(--color-accent)]'
+                    : 'border-border-strong bg-surface hover:border-faint hover:bg-surface-2',
+                )}
+              >
+                <input
+                  type="checkbox"
+                  className="pointer-events-none absolute opacity-0"
+                  checked={checked}
+                  onChange={() => toggle(p.id)}
+                />
+                <Avatar name={p.name} color={personColor(i)} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-semibold">{p.name || 'Unnamed'}</span>
                 </span>
-              </span>
-              <span className="tick">
-                <Icon name="check" size={12} />
-              </span>
-            </label>
-          ))}
+                <span
+                  className={cx(
+                    'grid size-5 shrink-0 place-items-center rounded-full border-[1.5px] transition-colors duration-150',
+                    checked ? 'border-accent bg-accent text-white' : 'border-border-strong text-transparent',
+                  )}
+                >
+                  <Icon name="check" size={12} />
+                </span>
+              </label>
+            )
+          })}
         </div>
       </div>
-      <div className="btn-row" style={{ justifyContent: 'flex-end' }}>
-        <button type="button" className="btn ghost" onClick={onClose}>
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <Button variant="ghost" onClick={onClose}>
           Cancel
-        </button>
-        <button
-          type="button"
-          className="btn"
-          onClick={() => onApply(range, [...selected])}
-          disabled={selected.size === 0}
-        >
+        </Button>
+        <Button onClick={() => onApply(range, [...selected])} disabled={selected.size === 0}>
           Add for {selected.size} {selected.size === 1 ? 'person' : 'people'}
-        </button>
+        </Button>
       </div>
-    </section>
+    </Card>
   )
 }
 
@@ -507,60 +588,54 @@ export function PeopleEditorPage() {
   }
 
   return (
-    <main className="container narrow">
-      <div className="page-head">
-        <div>
-          <h1>People</h1>
-          <div className="lede">
-            Each person's working week and time off. Dashboards use these to work out how much capacity the team really
-            has.
-          </div>
-        </div>
-        <div className="btn-row">
+    <Container narrow>
+      <PageHead
+        title="People"
+        lede="Each person's working week and time off. Dashboards use these to work out how much capacity the team really has."
+      >
+        <div className="flex flex-wrap items-center gap-2">
           {people.length > 0 && !bulkOpen && (
-            <button className="btn secondary" onClick={() => setBulkOpen(true)}>
+            <Button variant="secondary" onClick={() => setBulkOpen(true)}>
               <Icon name="calendar" /> Add shared time off
-            </button>
+            </Button>
           )}
-          <button className="btn" onClick={add}>
+          <Button onClick={add}>
             <Icon name="plus" /> Add person
-          </button>
+          </Button>
         </div>
-      </div>
+      </PageHead>
 
       {bulkOpen && people.length > 0 && (
         <BulkAddPanel people={people} onApply={applyBulkHoliday} onClose={() => setBulkOpen(false)} />
       )}
 
       {people.length === 0 ? (
-        <div className="empty">
-          <span className="empty-icon">
-            <Icon name="users" size={20} />
-          </span>
-          <strong>No people yet</strong>
+        <EmptyState icon="users" title="No people yet">
           <div>Add your team so dashboards can measure progress against real capacity.</div>
-          <button className="btn" onClick={add}>
+          <Button className="mt-3" onClick={add}>
             <Icon name="plus" /> Add your first person
-          </button>
-        </div>
+          </Button>
+        </EmptyState>
       ) : (
         <>
-          {people.map((p, i) => (
-            <PersonCard
-              key={p.id}
-              person={p}
-              color={personColor(i)}
-              expanded={expandedId === p.id}
-              onToggle={() => setExpandedId(expandedId === p.id ? null : p.id)}
-              onChange={update}
-              onRemove={() => remove(p.id)}
-            />
-          ))}
-          <div style={{ marginTop: 'var(--s-4)' }}>
+          <div className="space-y-2">
+            {people.map((p, i) => (
+              <PersonCard
+                key={p.id}
+                person={p}
+                color={personColor(i)}
+                expanded={expandedId === p.id}
+                onToggle={() => setExpandedId(expandedId === p.id ? null : p.id)}
+                onChange={update}
+                onRemove={() => remove(p.id)}
+              />
+            ))}
+          </div>
+          <div className="mt-4">
             <SaveState flash={savedFlash} />
           </div>
         </>
       )}
-    </main>
+    </Container>
   )
 }

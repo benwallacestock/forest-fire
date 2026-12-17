@@ -1,7 +1,7 @@
 import type { ChartSeries } from '../lib/dashboard/chart-data'
 import type { DashboardSnapshot } from '../lib/dashboard/types'
 import { BurnupChart, readGoal } from './BurnupChart'
-import { fmtDay, fmtNum, ProgressBar, RagBadge } from './ui'
+import { cx, fmtDay, fmtNum, ProgressBar, RagBadge } from './ui'
 
 interface Props {
   title: string
@@ -18,6 +18,19 @@ function pct(n: number) {
   return Math.round(n)
 }
 const fmt = fmtNum
+
+/* The three figures under the verdict: a column each, with a rule between them; stacked on a narrow screen. */
+const STAT =
+  'flex min-w-0 flex-col gap-1.5 border-l border-border px-6 first:border-l-0 first:pl-0 last:pr-0 max-[760px]:border-l-0 max-[760px]:px-0'
+/* Every label row is the same height, badge or not, so the three columns line up. */
+const STAT_LABEL =
+  'flex min-h-[26px] items-center justify-between gap-1.5 text-xs font-semibold whitespace-nowrap text-muted'
+const STAT_VALUE = 'flex items-baseline gap-1.5 text-2xl leading-[1.15] font-bold tracking-tight whitespace-nowrap'
+const STAT_UNIT = 'text-xs font-medium tracking-normal text-muted'
+/* The note under a figure wraps instead of being cut off mid-word. */
+const STAT_NOTE = 'text-xs text-muted'
+const NOTE_TONES: Record<string, string> = { good: 'font-semibold text-green!', bad: 'font-semibold text-red!' }
+const VERDICT_TONES: Record<string, string> = { good: 'border-green', bad: 'border-red' }
 
 export function SnapshotCard({ title, snapshot, chart, targetISO, goals, velocityOver }: Props) {
   const niceDate = fmtDay(snapshot.asOf, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
@@ -43,77 +56,86 @@ export function SnapshotCard({ title, snapshot, chart, targetISO, goals, velocit
   const goal = readGoal(chart)
 
   return (
-    <div id="snapshot-area" className="snap-frame">
-      <div className="snap-card">
-        <div className={`snap-verdict ${goal.tone}`}>
-          <strong>{goal.title}</strong>
-          <span>{goal.detail}</span>
+    // The card sits in a warm neutral frame, the app's own tone a shade deeper than the page. It is part of
+    // the exported image.
+    <div id="snapshot-area" className="rounded-lg bg-[linear-gradient(135deg,#ece7df,#e4ddd2)] p-3 shadow-sm">
+      <div className="rounded-[10px] bg-white px-8 pt-7 pb-4 max-sm:p-4">
+        <div
+          className={cx(
+            'flex flex-col gap-0.5 border-l-[3px] pl-3',
+            VERDICT_TONES[goal.tone] ?? 'border-border-strong',
+          )}
+        >
+          <strong className="text-2xl leading-tight font-bold tracking-tight">{goal.title}</strong>
+          <span className="max-w-[78ch] text-sm text-muted">{goal.detail}</span>
         </div>
 
         {goals}
 
-        <div className="snap-strip num">
-          <div className="snap-stat">
-            <div className="l">
+        <div className="mt-6 grid grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)] border-y border-border py-4 tabular-nums max-[760px]:grid-cols-1 max-[760px]:gap-4">
+          <div className={STAT}>
+            <div className={STAT_LABEL}>
               Shipped <RagBadge rag={snapshot.rag} />
             </div>
-            <div className="v">
+            <div className={STAT_VALUE}>
               {pct(snapshot.actualPct)}%
-              <span>
+              <span className={STAT_UNIT}>
                 {fmt(snapshot.shippedPts)} of {fmt(snapshot.totalPts)} pts {inScope}
               </span>
             </div>
             <ProgressBar
+              className="my-0.5"
               actualPct={snapshot.actualPct}
               expectedPct={snapshot.expectedPct}
               inFlightPct={snapshot.inFlightPct}
               rag={snapshot.rag}
             />
-            <div className="x">
+            <div className={STAT_NOTE}>
               Expected by now {pct(snapshot.expectedPct)}% · with in-flight {pct(snapshot.inFlightPct)}%
             </div>
           </div>
-          <div className="snap-stat">
-            <div className="l">Velocity · {velocityOver}</div>
-            <div className="v">
+          <div className={STAT}>
+            <div className={STAT_LABEL}>Velocity · {velocityOver}</div>
+            <div className={STAT_VALUE}>
               {unmeasured ? (
                 <>
-                  –<span>nothing shipped yet</span>
+                  –<span className={STAT_UNIT}>nothing shipped yet</span>
                 </>
               ) : (
                 <>
                   {fmt(snapshot.actualVelocity)}
-                  <span>pts / person-day</span>
+                  <span className={STAT_UNIT}>pts / person-day</span>
                 </>
               )}
             </div>
-            <div className={`x ${perGoal ? '' : velocityNote.tone}`}>
+            <div className={cx(STAT_NOTE, !perGoal && NOTE_TONES[velocityNote.tone])}>
               {perGoal ? 'Needed pace is on each goal' : velocityNote.text}
             </div>
           </div>
-          <div className="snap-stat">
-            <div className="l">Time left</div>
-            <div className="v">
+          <div className={STAT}>
+            <div className={STAT_LABEL}>Time left</div>
+            <div className={STAT_VALUE}>
               {snapshot.remainingDays}
-              <span>working day{snapshot.remainingDays === 1 ? '' : 's'}</span>
+              <span className={STAT_UNIT}>working day{snapshot.remainingDays === 1 ? '' : 's'}</span>
             </div>
-            <div className="x">
+            <div className={STAT_NOTE}>
               Day {snapshot.elapsedDays} of {snapshot.totalDays}
             </div>
           </div>
         </div>
 
-        <div className="snap-chart-wrap">
+        <div className="mt-4">
           <BurnupChart series={chart} />
         </div>
 
-        <div className="snap-foot">
+        {/* The same space above the text as the card leaves below it. */}
+        <div className="mt-4 flex items-center justify-between gap-4 border-t border-border pt-4 text-xs leading-[18px] text-muted">
           <span>
             {fmt(snapshot.totalPts)} pts {inScope} · target {niceTarget}
           </span>
-          <span className="brand-line">
+          <span className="inline-flex items-center gap-1.5 font-semibold text-soft">
             {title}
-            <span className="when">End of day · {niceDate}</span>
+            <span className="font-normal text-muted">End of day · {niceDate}</span>
           </span>
         </div>
       </div>

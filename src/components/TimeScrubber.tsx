@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import type { ISODate } from '../lib/date/working-days'
-import { fmtDay, Icon } from './ui'
+import { Button, cx, fmtDay, Icon, IconButton } from './ui'
 
 interface Props {
   /** All selectable days in chronological order — pass the chart's `days` array. */
@@ -34,36 +34,40 @@ export function TimeScrubber({ days, value, onChange, resetTo }: Props) {
   const fill = last === 0 ? 100 : (idx / last) * 100
 
   return (
-    <div className={`scrubber ${isNow ? '' : 'past'}`} role="group" aria-label="Look back through past days">
-      <div className="scrubber-label">
-        <span className="k">{isNow ? 'Showing latest' : 'Looking back at'}</span>
-        <span className="v num">{label}</span>
+    // biome-ignore lint/a11y/useSemanticElements: a labelled group of controls, not a form's fieldset
+    <div
+      className={cx(
+        'mt-3 flex items-center gap-3 rounded-md border py-2 pr-3 pl-4 shadow-sm max-sm:flex-wrap',
+        isNow ? 'border-border bg-surface' : 'border-accent-border bg-accent-soft',
+      )}
+      role="group"
+      aria-label="Look back through past days"
+    >
+      <div className="flex min-w-32 flex-col leading-[1.3]">
+        <span className="text-2xs font-semibold text-muted">{isNow ? 'Showing latest' : 'Looking back at'}</span>
+        <span className="text-base font-semibold tabular-nums">{label}</span>
       </div>
-      <div className="scrubber-steps">
-        <button
-          type="button"
-          className="icon-btn"
+      <div className="flex gap-0.5">
+        <IconButton
           onClick={() => onChange(selectable[idx - 1])}
           disabled={idx === 0}
           aria-label="Previous day"
           title="Previous day"
         >
           <Icon name="chevronLeft" />
-        </button>
-        <button
-          type="button"
-          className="icon-btn"
+        </IconButton>
+        <IconButton
           onClick={() => onChange(selectable[idx + 1])}
           disabled={isNow}
           aria-label="Next day"
           title="Next day"
         >
           <Icon name="chevronRight" />
-        </button>
+        </IconButton>
       </div>
       <input
         type="range"
-        className="scrubber-input"
+        className="slider min-w-20 flex-1 max-sm:order-3 max-sm:basis-full"
         style={{ '--fill': `${fill}%` } as React.CSSProperties}
         min={0}
         max={last}
@@ -73,9 +77,9 @@ export function TimeScrubber({ days, value, onChange, resetTo }: Props) {
         aria-label="Day"
         aria-valuetext={label}
       />
-      <button type="button" className="btn secondary sm" onClick={() => onChange(resetTo)} disabled={isNow}>
+      <Button variant="secondary" size="sm" onClick={() => onChange(resetTo)} disabled={isNow}>
         Back to today
-      </button>
+      </Button>
     </div>
   )
 }

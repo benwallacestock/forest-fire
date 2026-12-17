@@ -3,7 +3,7 @@ import type { ChartSeries } from '../lib/dashboard/chart-data'
 import { toISO } from '../lib/date/working-days'
 import type { StateBucket } from '../lib/linear/types'
 import { readGoalOutcome } from './GoalsPanel'
-import { fmtDay, fmtNum } from './ui'
+import { cx, fmtDay, fmtNum } from './ui'
 
 /** Status bands, bottom to top: shipped work first, so the shipped line sits on top of Done + In Staging. */
 const BANDS: { key: StateBucket; label: string }[] = [
@@ -26,6 +26,8 @@ const GREEN = '#15803d'
 const HEIGHT = 380
 /** Room under the date labels for the strip of who's in each day. */
 const TEAM_STRIP = 38
+/** One entry in the key above the chart: a sample of the line, then what it is. */
+const KEY_ITEM = 'inline-flex items-center gap-[7px] whitespace-nowrap'
 const DAY_FMT: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric', month: 'short' }
 
 interface Props {
@@ -287,7 +289,7 @@ export function BurnupChart({ series }: Props) {
     if (tx - L > 150) {
       bandLabels
         .filter((b) => b.height >= 14)
-        .forEach((b) =>
+        .forEach((b) => {
           els.push(
             <text
               key={`bl-${b.label}`}
@@ -300,8 +302,8 @@ export function BurnupChart({ series }: Props) {
             >
               {b.label} <tspan fontWeight={600}>{fmtNum(b.value)}</tspan>
             </text>,
-          ),
-        )
+          )
+        })
     }
 
     // Today hairline.
@@ -731,12 +733,15 @@ export function BurnupChart({ series }: Props) {
           const left = x(hover)
           const flip = left > (L + R) / 2
           return (
-            <div className="burnup-tip" style={flip ? { right: width - left + 12 } : { left: left + 12 }}>
-              <div className="burnup-tip-title">{fmtDay(days[hover], DAY_FMT)}</div>
+            <div
+              className="pointer-events-none absolute top-[34px] z-5 min-w-40 rounded-sm border border-border-strong bg-surface px-3 py-2.5 text-xs text-text shadow-md"
+              style={flip ? { right: width - left + 12 } : { left: left + 12 }}
+            >
+              <div className="mb-1.5 font-semibold">{fmtDay(days[hover], DAY_FMT)}</div>
               {rows.map((r) => (
-                <div key={r.label} className="burnup-tip-row">
+                <div key={r.label} className="flex items-center gap-2 leading-[1.7] whitespace-nowrap">
                   {r.line ? (
-                    <svg width="18" height="8" aria-hidden="true">
+                    <svg className="shrink-0" width="18" height="8" aria-hidden="true">
                       <line
                         x1="1"
                         y1="4"
@@ -749,10 +754,13 @@ export function BurnupChart({ series }: Props) {
                       />
                     </svg>
                   ) : (
-                    <i style={{ background: r.color, opacity: 0.7 }} />
+                    <i
+                      className="mx-[4.5px] size-[9px] shrink-0 rounded-[2px] opacity-70"
+                      style={{ background: r.color }}
+                    />
                   )}
-                  <span>{r.label}</span>
-                  <b style={r.strong ? undefined : { fontWeight: 500 }}>{r.value}</b>
+                  <span className="flex-1 text-soft">{r.label}</span>
+                  <b className={cx('ml-3 tabular-nums', r.strong ? 'font-semibold' : 'font-medium')}>{r.value}</b>
                 </div>
               ))}
             </div>
@@ -762,17 +770,18 @@ export function BurnupChart({ series }: Props) {
   const showForecastKey = !g.complete && !g.noForecast && g.goal > 0 && T < last
 
   return (
-    <div className="burnup">
-      <div className="burnup-head">
-        <ul className="burnup-key" aria-label="Chart key">
-          <li>
+    <div className="flex flex-col">
+      {/* The key lines up with the plot's left edge (the y-axis labels take the first 44px). */}
+      <div className="flex pl-11">
+        <ul className="flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted" aria-label="Chart key">
+          <li className={KEY_ITEM}>
             <svg width="22" height="8" aria-hidden="true">
               <line x1="1" y1="4" x2="21" y2="4" stroke={INK} strokeWidth="2.5" strokeLinecap="round" />
             </svg>
             Shipped
           </li>
           {showForecastKey && (
-            <li>
+            <li className={KEY_ITEM}>
               <svg width="24" height="8" aria-hidden="true">
                 <line
                   x1="1"
@@ -789,7 +798,7 @@ export function BurnupChart({ series }: Props) {
             </li>
           )}
           {needNext !== null && (
-            <li>
+            <li className={KEY_ITEM}>
               <svg width="22" height="8" aria-hidden="true">
                 <line x1="1" y1="4" x2="21" y2="4" stroke={GUIDE} strokeWidth="1.25" strokeDasharray="4 4" />
               </svg>
@@ -801,8 +810,12 @@ export function BurnupChart({ series }: Props) {
         </ul>
       </div>
 
-      <div className="burnup-body">
-        <div className="burnup-plot" ref={plotRef}>
+      <div className="mt-1 flex gap-6">
+        {/* The chart's text is drawn in the page's font, with figures that line up. */}
+        <div
+          className="relative min-w-0 flex-1 [&_svg_text]:[font-family:inherit] [&_svg_text]:tabular-nums"
+          ref={plotRef}
+        >
           <svg
             width={width}
             height={H}
@@ -818,14 +831,20 @@ export function BurnupChart({ series }: Props) {
         </div>
       </div>
 
-      <ul className="chart-legend" aria-label="Points by status on the day shown">
+      <ul
+        className="mt-3 flex flex-wrap justify-center gap-x-4 gap-y-2 text-xs text-muted"
+        aria-label="Points by status on the day shown"
+      >
         {[...BANDS]
           .reverse()
           .filter(({ key }) => bands[key].some((v) => v > 0))
           .map(({ key, label }) => (
-            <li key={key}>
-              <i style={{ background: series.bucketColors[key], opacity: 0.6 }} />
-              {label} <b>{fmtNum(bands[key][T] ?? 0)}</b>
+            <li key={key} className="inline-flex items-center gap-1.5 whitespace-nowrap">
+              <i
+                className="size-[9px] shrink-0 rounded-[2px] opacity-60"
+                style={{ background: series.bucketColors[key] }}
+              />
+              {label} <b className="font-semibold text-text tabular-nums">{fmtNum(bands[key][T] ?? 0)}</b>
             </li>
           ))}
       </ul>

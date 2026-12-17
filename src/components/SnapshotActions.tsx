@@ -1,6 +1,6 @@
 import * as htmlToImage from 'html-to-image'
 import { useState } from 'react'
-import { Icon } from './ui'
+import { Button, cx, Icon } from './ui'
 
 interface Props {
   /** The element to snapshot — typically the `#snapshot-area` div. */
@@ -70,23 +70,25 @@ export function SnapshotActions({ targetSelector = '#snapshot-area', filename }:
   }
 
   return (
-    <div className="btn-row">
+    <div className="flex flex-wrap items-center gap-2">
       {status && (
         <span
           role="status"
-          className={`save-state ${status.tone === 'ok' ? 'flash' : ''}`}
-          style={status.tone === 'error' ? { color: 'var(--red)' } : undefined}
+          className={cx(
+            'inline-flex items-center gap-1.5 text-sm transition-colors duration-300',
+            status.tone === 'ok' ? 'text-green' : status.tone === 'error' ? 'text-red' : 'text-muted',
+          )}
         >
           {status.tone === 'ok' && <Icon name="check" size={14} />}
           {status.text}
         </span>
       )}
-      <button className="btn secondary sm" onClick={downloadImage} disabled={busy}>
+      <Button variant="secondary" size="sm" onClick={downloadImage} disabled={busy}>
         <Icon name="download" /> Download PNG
-      </button>
-      <button className="btn sm" onClick={copyImage} disabled={busy}>
+      </Button>
+      <Button size="sm" onClick={copyImage} disabled={busy}>
         <Icon name="copy" /> Copy as image
-      </button>
+      </Button>
     </div>
   )
 }

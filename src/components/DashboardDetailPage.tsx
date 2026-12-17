@@ -23,7 +23,23 @@ import { SnapshotActions } from './SnapshotActions'
 import { SnapshotCard } from './SnapshotCard'
 import { TimeScrubber } from './TimeScrubber'
 import { UnmatchedTicketsModal } from './UnmatchedTicketsModal'
-import { AvatarStack, ConfirmButton, fmtDay, Icon, personColor, Segmented } from './ui'
+import {
+  AvatarStack,
+  BackLink,
+  Banner,
+  Button,
+  buttonClass,
+  Chip,
+  ConfirmButton,
+  Container,
+  cx,
+  EmptyState,
+  fmtDay,
+  Icon,
+  personColor,
+  Segmented,
+  Spinner,
+} from './ui'
 
 const SCOPE_LABEL: Record<DashboardConfig['scope']['mode'], string> = {
   milestone: 'Milestone',
@@ -114,37 +130,33 @@ export function DashboardDetailPage() {
 
   if (!config) {
     return (
-      <main className="container narrow">
-        <div className="empty">
-          <span className="empty-icon">
-            <Icon name="alert" size={20} />
-          </span>
-          <strong>Dashboard not found</strong>
+      <Container narrow>
+        <EmptyState icon="alert" title="Dashboard not found">
           <div>It may have been deleted, or the link is wrong.</div>
-          <Link to="/" className="btn secondary">
+          <Link to="/" className={cx(buttonClass('secondary'), 'mt-3')}>
             <Icon name="arrowLeft" /> All dashboards
           </Link>
-        </div>
-      </main>
+        </EmptyState>
+      </Container>
     )
   }
 
   const isAuthed = !!loadLinearAuth()
 
   return (
-    <main className="container">
-      <Link to="/" className="back-link">
-        <Icon name="arrowLeft" size={14} /> Dashboards
-      </Link>
-      <div className="dash-head">
-        <div className="dash-title">
-          <h1>{config.name || 'Untitled dashboard'}</h1>
-          <div className="btn-row">
-            <Link to={`/dashboards/${id}/edit`} className="btn secondary sm">
+    <Container>
+      <BackLink to="/">Dashboards</BackLink>
+      <div className="mb-8">
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+          <h1 className="min-w-0 flex-[1_1_320px] text-3xl leading-tight font-bold tracking-tight">
+            {config.name || 'Untitled dashboard'}
+          </h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link to={`/dashboards/${id}/edit`} className={buttonClass('secondary', 'sm')}>
               <Icon name="edit" /> Edit
             </Link>
             <ConfirmButton
-              className="btn danger sm"
+              size="sm"
               confirmLabel="Click again to delete"
               onConfirm={() => {
                 deleteDashboard(id)
@@ -155,26 +167,26 @@ export function DashboardDetailPage() {
             </ConfirmButton>
           </div>
         </div>
-        <div className="meta-row">
-          <span className="chip">{SCOPE_LABEL[config.scope.mode]}</span>
-          <span className="num">
+        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted">
+          <Chip>{SCOPE_LABEL[config.scope.mode]}</Chip>
+          <span className="tabular-nums">
             {fmtDay(config.startDate)} –{' '}
             {fmtDay((measuredConfig ?? config).targetDate, { day: 'numeric', month: 'short', year: 'numeric' })}
           </span>
           {dashboardPeople.length > 0 && (
             <>
-              <span className="dot-sep">·</span>
+              <span className="text-faint">·</span>
               <AvatarStack people={dashboardPeople.map((p) => ({ name: p.name, color: personColors[p.id] }))} />
               <span>
                 {dashboardPeople.length} {dashboardPeople.length === 1 ? 'person' : 'people'}
               </span>
             </>
           )}
-          <span className="dot-sep">·</span>
+          <span className="text-faint">·</span>
           {/* How fresh the tickets are; clicking fetches them again. */}
           <button
             type="button"
-            className="refresh-link num"
+            className="-mx-2 inline-flex h-6 items-center gap-1.5 rounded-[6px] px-2 tabular-nums not-disabled:hover:bg-sunken not-disabled:hover:text-text disabled:cursor-default"
             onClick={() => refresh()}
             disabled={loading || !isAuthed}
             title={
@@ -185,7 +197,7 @@ export function DashboardDetailPage() {
                   : 'Fetch the latest from Linear'
             }
           >
-            <span className={loading ? 'spinning' : ''} style={{ display: 'inline-flex' }}>
+            <span className={cx('inline-flex', loading && 'animate-spin')}>
               <Icon name="refresh" size={14} />
             </span>
             {loading
@@ -197,78 +209,93 @@ export function DashboardDetailPage() {
                 : 'Refresh'}
           </button>
           {estimates?.active && (
+            // A Chip that is a button.
             <button
               type="button"
-              className="chip num clickable"
+              className="inline-flex h-6 items-center gap-1.5 rounded-full border border-transparent bg-sunken px-2.5 text-xs font-semibold whitespace-nowrap text-soft tabular-nums hover:border-border-strong"
               title="See the tickets the estimate pattern didn't match"
               onClick={() => setShowUnmatched(true)}
             >
               Estimates from ticket text · {estimates.matched} of {estimates.total} matched
-              {estimates.unmatched.length > 0 && <b> · see {estimates.unmatched.length} unmatched</b>}
+              {estimates.unmatched.length > 0 && (
+                <b className="font-semibold text-accent"> · see {estimates.unmatched.length} unmatched</b>
+              )}
             </button>
           )}
         </div>
       </div>
 
       {error && (
-        <div className="banner error" role="alert">
-          <Icon name="alert" />
-          <div className="banner-body">Couldn't refresh from Linear: {error}</div>
-          {loadLinearAuth() ? (
-            <button className="btn secondary sm" onClick={() => refresh()}>
-              Try again
-            </button>
-          ) : (
-            <button className="btn secondary sm" onClick={connectLinear}>
-              Connect Linear
-            </button>
-          )}
-        </div>
+        <Banner
+          tone="error"
+          icon="alert"
+          action={
+            loadLinearAuth() ? (
+              <Button variant="secondary" size="sm" onClick={() => refresh()}>
+                Try again
+              </Button>
+            ) : (
+              <Button variant="secondary" size="sm" onClick={connectLinear}>
+                Connect Linear
+              </Button>
+            )
+          }
+        >
+          Couldn't refresh from Linear: {error}
+        </Banner>
       )}
 
       {estimates?.error && (
-        <div className="banner warn">
-          <Icon name="alert" />
-          <div className="banner-body">
-            <strong>The estimate pattern isn't valid</strong>, so this is using Linear's estimates. {estimates.error}
-          </div>
-          <Link to={`/dashboards/${id}/edit`} className="btn secondary sm" style={{ textDecoration: 'none' }}>
-            Fix pattern
-          </Link>
-        </div>
+        <Banner
+          tone="warn"
+          icon="alert"
+          action={
+            <Link to={`/dashboards/${id}/edit`} className={buttonClass('secondary', 'sm')}>
+              Fix pattern
+            </Link>
+          }
+        >
+          <strong>The estimate pattern isn't valid</strong>, so this is using Linear's estimates. {estimates.error}
+        </Banner>
       )}
       {estimates?.active && estimates.missingText && (
-        <div className="banner warn">
-          <Icon name="alert" />
-          <div className="banner-body">
-            <strong>Ticket descriptions aren't loaded yet.</strong> This data was fetched before estimates were read
-            from ticket text — refresh to pick them up.
-          </div>
-          <button className="btn secondary sm" onClick={() => refresh()} disabled={loading || !isAuthed}>
-            Refresh
-          </button>
-        </div>
+        <Banner
+          tone="warn"
+          icon="alert"
+          action={
+            <Button variant="secondary" size="sm" onClick={() => refresh()} disabled={loading || !isAuthed}>
+              Refresh
+            </Button>
+          }
+        >
+          <strong>Ticket descriptions aren't loaded yet.</strong> This data was fetched before estimates were read from
+          ticket text — refresh to pick them up.
+        </Banner>
       )}
 
       {dashboardPeople.length === 0 && (
-        <div className="banner warn">
-          <Icon name="users" />
-          <div className="banner-body">
-            <strong>No one is assigned to this dashboard.</strong> Without a team there's no capacity, so "expected by
-            now" stays at 0%.
-          </div>
-          <Link to={`/dashboards/${id}/edit`} className="btn secondary sm" style={{ textDecoration: 'none' }}>
-            Add people
-          </Link>
-        </div>
+        <Banner
+          tone="warn"
+          icon="users"
+          action={
+            <Link to={`/dashboards/${id}/edit`} className={buttonClass('secondary', 'sm')}>
+              Add people
+            </Link>
+          }
+        >
+          <strong>No one is assigned to this dashboard.</strong> Without a team there's no capacity, so "expected by
+          now" stays at 0%.
+        </Banner>
       )}
 
       {snapshot && chart && measuredConfig && (
         <>
-          <div className="dash-bar">
-            <span className="seg-labelled">
+          {/* The strip above the card: what the card shows on the left, export on the right. */}
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-sm">
+            <span className="inline-flex items-center gap-2 text-sm text-muted">
               Velocity over
               <Segmented
+                size="sm"
                 label="How far back velocity is averaged"
                 value={String(config.velocityWindowDays ?? ROLLING_WINDOW_DAYS)}
                 options={VELOCITY_WINDOWS.map((w) => ({
@@ -305,7 +332,7 @@ export function DashboardDetailPage() {
 
           <TimeScrubber days={chart.days} value={asOf} onChange={setAsOf} resetTo={todayISO()} />
 
-          <div className="section-gap">
+          <div className="mt-8">
             <CapacityPanel
               people={dashboardPeople}
               assignments={config.peopleAssignments}
@@ -318,8 +345,9 @@ export function DashboardDetailPage() {
         </>
       )}
 
-      {showUnmatched && estimates && (
+      {estimates && (
         <UnmatchedTicketsModal
+          open={showUnmatched}
           issues={estimates.unmatched}
           total={estimates.total}
           fallbackToLinear={config.estimateFromText?.fallbackToLinear}
@@ -328,10 +356,11 @@ export function DashboardDetailPage() {
       )}
 
       {!snapshot && loading && (
-        <div className="empty">
-          <span className="spinner" />
-          <strong>Loading issues from Linear…</strong>
-          <div className="num">
+        // EmptyState's box, with a spinner where its icon would be.
+        <div className="flex flex-col items-center gap-2 rounded-md border-[1.5px] border-dashed border-border-strong bg-surface px-6 py-12 text-center text-muted">
+          <Spinner />
+          <strong className="text-md text-text">Loading issues from Linear…</strong>
+          <div className="tabular-nums">
             {progress
               ? `Reading history ${progress.done} of ${progress.total} (${progress.ident})`
               : 'This can take a moment the first time.'}
@@ -340,28 +369,24 @@ export function DashboardDetailPage() {
       )}
 
       {!snapshot && !loading && !error && (
-        <div className="empty">
-          <span className="empty-icon">
-            <Icon name="chart" size={20} />
-          </span>
-          <strong>No data yet</strong>
+        <EmptyState icon="chart" title="No data yet">
           {isAuthed ? (
             <>
               <div>Fetch this dashboard's issues from Linear to draw the burnup.</div>
-              <button className="btn" onClick={() => refresh()}>
+              <Button className="mt-3" onClick={() => refresh()}>
                 <Icon name="refresh" /> Load from Linear
-              </button>
+              </Button>
             </>
           ) : (
             <>
               <div>Connect Linear so this dashboard can load its issues.</div>
-              <button className="btn" onClick={connectLinear}>
+              <Button className="mt-3" onClick={connectLinear}>
                 Connect Linear
-              </button>
+              </Button>
             </>
           )}
-        </div>
+        </EmptyState>
       )}
-    </main>
+    </Container>
   )
 }

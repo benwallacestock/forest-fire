@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router'
 import { LINEAR_CLIENT_ID, LINEAR_REDIRECT_URI } from '../lib/linear/config'
 import { completeAuth } from '../lib/linear/oauth'
 import { saveLinearAuth } from '../lib/storage/local-storage'
-import { Icon } from './ui'
+import { buttonClass, Container, cx, EmptyState, Spinner } from './ui'
 
 export function OAuthCallbackPage() {
   const navigate = useNavigate()
@@ -39,24 +39,24 @@ export function OAuthCallbackPage() {
   }, [navigate])
 
   return (
-    <main className="container narrow">
+    <Container narrow>
       {error ? (
-        <div className="empty">
-          <span className="empty-icon">
-            <Icon name="alert" size={20} />
-          </span>
-          <strong>Couldn't sign in to Linear</strong>
+        <EmptyState icon="alert" title="Couldn't sign in to Linear">
           <div>{error}</div>
-          <Link to="/" className="btn secondary">
+          <Link to="/" className={cx(buttonClass('secondary'), 'mt-3')}>
             Back to dashboards
           </Link>
-        </div>
+        </EmptyState>
       ) : (
-        <div className="empty">
-          <span className="spinner" />
-          <strong>Completing sign-in with Linear…</strong>
-        </div>
+        <EmptyState
+          title={
+            <span className="flex flex-col items-center gap-2">
+              <Spinner />
+              Completing sign-in with Linear…
+            </span>
+          }
+        />
       )}
-    </main>
+    </Container>
   )
 }
