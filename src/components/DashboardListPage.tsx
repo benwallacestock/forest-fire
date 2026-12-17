@@ -60,8 +60,8 @@ function DashboardCard({ d, people, today }: { d: DashboardConfig; people: Perso
   const main = useMemo(() => mainConfig(d), [d])
   const team = d.peopleAssignments
     .map((a) => {
-      const idx = people.findIndex((p) => p.id === a.personId)
-      return idx >= 0 ? { name: people[idx].name, color: personColor(idx) } : null
+      const person = people.find((p) => p.id === a.personId)
+      return person ? { name: person.name, color: personColor(person.name) } : null
     })
     .filter((p): p is { name: string; color: string } => p !== null)
 

@@ -67,11 +67,9 @@ export function Icon({ name, size = 16 }: { name: IconName; size?: number }) {
   )
 }
 
-/** Categorical colours for people — fixed order, assigned by position in the People list. */
+/** Categorical colours to pick from, for a goal's line. A person's colour comes from their name instead. */
 export const PERSON_COLORS = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#008300', '#6250d6', '#e34948']
-export function personColor(index: number): string {
-  return PERSON_COLORS[((index % PERSON_COLORS.length) + PERSON_COLORS.length) % PERSON_COLORS.length]
-}
+export { personColor } from '../lib/people/color'
 
 // ---------- Buttons ----------
 

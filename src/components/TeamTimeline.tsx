@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { halvesOff } from '../lib/date/ranges'
 import { toISO } from '../lib/date/working-days'
 import type { Person } from '../lib/people/types'
-import { Avatar, Button, Card, cx, Icon, IconButton } from './ui'
+import { Avatar, Button, Card, cx, Icon, IconButton, personColor } from './ui'
 import { useTimeOffDrag } from './useTimeOffDrag'
 
 const WEEKS = 6
@@ -26,12 +26,10 @@ const LONG: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric', mon
  */
 export function TeamTimeline({
   people,
-  colorOf,
   onChange,
   onOpen,
 }: {
   people: Person[]
-  colorOf: (index: number) => string
   onChange: (changed: Person[]) => void
   onOpen: (id: string) => void
 }) {
@@ -118,7 +116,7 @@ export function TeamTimeline({
           </div>
 
           {people.map((p, pi) => {
-            const color = colorOf(pi)
+            const color = personColor(p.name)
             return (
               <div key={p.id} className={grid}>
                 <div className="flex min-w-0 items-center gap-1">

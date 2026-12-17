@@ -16,7 +16,6 @@ import {
   Input,
   Modal,
   PageHead,
-  personColor,
   SaveState,
   WeekdayPicker,
 } from './ui'
@@ -142,7 +141,7 @@ export function PeopleEditorPage() {
         </EmptyState>
       ) : (
         <>
-          <TeamTimeline people={people} colorOf={personColor} onChange={update} onOpen={setEditingId} />
+          <TeamTimeline people={people} onChange={update} onOpen={setEditingId} />
           <div className="mt-4">
             <SaveState flash={savedFlash} />
           </div>

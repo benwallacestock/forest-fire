@@ -1469,7 +1469,7 @@ export function DashboardEditPage() {
           ) : (
             <>
               <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-2">
-                {people.map((p, i) => {
+                {people.map((p) => {
                   const checked = isSelected(p.id)
                   return (
                     <label
@@ -1489,7 +1489,7 @@ export function DashboardEditPage() {
                         checked={checked}
                         onChange={() => togglePerson(p.id)}
                       />
-                      <Avatar name={p.name} color={personColor(i)} />
+                      <Avatar name={p.name} color={personColor(p.name)} />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-semibold">{p.name || 'Unnamed'}</span>
                         <span className="flex items-center gap-1.5 text-xs whitespace-nowrap text-muted">
@@ -1526,7 +1526,7 @@ export function DashboardEditPage() {
                         <AssignmentEditor
                           key={a.personId}
                           person={people[idx]}
-                          color={personColor(idx)}
+                          color={personColor(people[idx].name)}
                           assignment={a}
                           onChange={(next) => updateAssignment(a.personId, next)}
                         />

@@ -99,7 +99,7 @@ export function DashboardDetailPage() {
     () => allPeople.filter((p) => config?.peopleAssignments.some((a) => a.personId === p.id)),
     [config?.peopleAssignments, allPeople],
   )
-  const personColors = useMemo(() => Object.fromEntries(allPeople.map((p, i) => [p.id, personColor(i)])), [allPeople])
+  const personColors = useMemo(() => Object.fromEntries(allPeople.map((p) => [p.id, personColor(p.name)])), [allPeople])
 
   const deferredAsOf = useDeferredValue(asOf)
 
