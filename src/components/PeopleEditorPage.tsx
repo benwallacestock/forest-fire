@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { DateRange } from '../lib/date/ranges'
-import { formatRange, halvesOff, setDayOff } from '../lib/date/ranges'
+import { halvesOff, setDayOff } from '../lib/date/ranges'
 import { toISO } from '../lib/date/working-days'
 import { workingDaysOff } from '../lib/people/capacity'
 import type { Person } from '../lib/people/types'
@@ -9,16 +9,12 @@ import { TeamTimeline } from './TeamTimeline'
 import {
   Avatar,
   Button,
-  Card,
-  CardHead,
   ConfirmButton,
   Container,
   cx,
-  DateRangeInput,
   Disclosure,
   EmptyState,
   Field,
-  FieldLabel,
   fmtNum,
   Helper,
   Icon,
@@ -27,7 +23,6 @@ import {
   PageHead,
   personColor,
   SaveState,
-  Segmented,
   WeekDots,
   WeekdayPicker,
 } from './ui'
@@ -41,86 +36,12 @@ function newPerson(): Person {
   }
 }
 
-function todayISO() {
-  return new Date().toISOString().slice(0, 10)
-}
-
 function sortHolidays(rs: DateRange[]): DateRange[] {
   return [...rs].sort((a, b) => a.start.localeCompare(b.start))
 }
 
-/** Drop half-day flags that are unset or can't both apply (a single day can't start PM and end AM). */
-function tidyRange(r: DateRange): DateRange {
-  const out: DateRange = { start: r.start, end: r.end }
-  const contradictory = r.start === r.end && r.startPart === 'pm' && r.endPart === 'am'
-  if (r.startPart === 'pm' && !contradictory) out.startPart = 'pm'
-  if (r.endPart === 'am' && !contradictory) out.endPart = 'am'
-  return out
-}
-
 function fmtDayCount(n: number) {
   return `${fmtNum(n)} day${n === 1 ? '' : 's'}`
-}
-
-const PART_OPTIONS = {
-  start: [
-    { value: 'am' as const, label: 'AM', title: 'Off from the morning' },
-    { value: 'pm' as const, label: 'PM', title: 'Off from midday' },
-  ],
-  end: [
-    { value: 'am' as const, label: 'AM', title: 'Back at midday' },
-    { value: 'pm' as const, label: 'PM', title: 'Off until the end of the day' },
-  ],
-}
-
-/**
- * From <date> AM/PM → to <date> AM/PM, as one control. AM→PM on one day is the
- * whole day, AM→AM the morning, PM→PM the afternoon.
- */
-function TimeOffFields({
-  range,
-  onChange,
-  size,
-}: {
-  range: DateRange
-  onChange: (next: DateRange) => void
-  size?: 'sm'
-}) {
-  const single = range.start === range.end
-  const set = (patch: Partial<DateRange>) => onChange(tidyRange({ ...range, ...patch }))
-  return (
-    <DateRangeInput
-      size={size}
-      start={range.start}
-      end={range.end}
-      startLabel="First day off"
-      endLabel="Last day off"
-      onChange={set}
-      startExtra={
-        <Segmented
-          size="mini"
-          label="First day: from morning or from midday"
-          value={range.startPart === 'pm' ? 'pm' : 'am'}
-          options={PART_OPTIONS.start}
-          // On a single day, starting at midday can only mean the afternoon.
-          onChange={(v) =>
-            set(v === 'pm' ? { startPart: 'pm', ...(single ? { endPart: undefined } : {}) } : { startPart: undefined })
-          }
-        />
-      }
-      endExtra={
-        <Segmented
-          size="mini"
-          label="Last day: until midday or until end of day"
-          value={range.endPart === 'am' ? 'am' : 'pm'}
-          options={PART_OPTIONS.end}
-          onChange={(v) =>
-            set(v === 'am' ? { endPart: 'am', ...(single ? { startPart: undefined } : {}) } : { endPart: undefined })
-          }
-        />
-      }
-    />
-  )
 }
 
 const WEEKDAY_INITIALS = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
@@ -473,117 +394,10 @@ function PersonCard({
   )
 }
 
-function BulkAddPanel({
-  people,
-  onApply,
-  onClose,
-}: {
-  people: Person[]
-  onApply: (range: DateRange, personIds: string[]) => void
-  onClose: () => void
-}) {
-  const [range, setRange] = useState<DateRange>({ start: todayISO(), end: todayISO() })
-  const [selected, setSelected] = useState<Set<string>>(() => new Set(people.map((p) => p.id)))
-
-  function toggle(id: string) {
-    const next = new Set(selected)
-    if (next.has(id)) next.delete(id)
-    else next.add(id)
-    setSelected(next)
-  }
-  function selectAll() {
-    setSelected(new Set(people.map((p) => p.id)))
-  }
-  function selectNone() {
-    setSelected(new Set())
-  }
-
-  const allSelected = selected.size === people.length
-
-  return (
-    <Card className="mb-4">
-      <CardHead
-        title="Add time off for several people"
-        sub="Bank holidays, company days, a team offsite — add it once."
-      >
-        <IconButton onClick={onClose} aria-label="Close" title="Close">
-          <Icon name="x" />
-        </IconButton>
-      </CardHead>
-      <Field
-        as="div"
-        className="mb-6"
-        label="Dates"
-        helper={
-          <>
-            {formatRange(range)}. AM/PM set where the time off starts and ends — pick PM on the first day or AM on the
-            last for a half day.
-          </>
-        }
-      >
-        <TimeOffFields range={range} onChange={setRange} />
-      </Field>
-      <div className="mb-6 min-w-0">
-        <FieldLabel className="justify-between">
-          Who
-          <Button variant="ghost" size="sm" onClick={allSelected ? selectNone : selectAll}>
-            {allSelected ? 'Clear all' : 'Select all'}
-          </Button>
-        </FieldLabel>
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-2">
-          {people.map((p, i) => {
-            const checked = selected.has(p.id)
-            return (
-              <label
-                key={p.id}
-                className={cx(
-                  'relative flex cursor-pointer items-center gap-3 rounded-sm border p-3 transition-[border-color,background-color,box-shadow] duration-150',
-                  'has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent',
-                  checked
-                    ? 'border-accent bg-accent-soft shadow-[0_0_0_1px_var(--color-accent)]'
-                    : 'border-border-strong bg-surface hover:border-faint hover:bg-surface-2',
-                )}
-              >
-                <input
-                  type="checkbox"
-                  className="pointer-events-none absolute opacity-0"
-                  checked={checked}
-                  onChange={() => toggle(p.id)}
-                />
-                <Avatar name={p.name} color={personColor(i)} />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-semibold">{p.name || 'Unnamed'}</span>
-                </span>
-                <span
-                  className={cx(
-                    'grid size-5 shrink-0 place-items-center rounded-full border-[1.5px] transition-colors duration-150',
-                    checked ? 'border-accent bg-accent text-white' : 'border-border-strong text-transparent',
-                  )}
-                >
-                  <Icon name="check" size={12} />
-                </span>
-              </label>
-            )
-          })}
-        </div>
-      </div>
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        <Button variant="ghost" onClick={onClose}>
-          Cancel
-        </Button>
-        <Button onClick={() => onApply(range, [...selected])} disabled={selected.size === 0}>
-          Add for {selected.size} {selected.size === 1 ? 'person' : 'people'}
-        </Button>
-      </div>
-    </Card>
-  )
-}
-
 export function PeopleEditorPage() {
   const [people, setPeople] = useState<Person[]>([])
   const [expandedId, setExpandedId] = useState<string | null>(null)
   const [savedFlash, setSavedFlash] = useState(false)
-  const [bulkOpen, setBulkOpen] = useState(false)
 
   useEffect(() => {
     const list = loadPeople()
@@ -614,36 +428,16 @@ export function PeopleEditorPage() {
     flashSaved()
   }
 
-  function applyBulkHoliday(range: DateRange, ids: string[]) {
-    const idSet = new Set(ids)
-    const updated = people.map((p) => (idSet.has(p.id) ? { ...p, holidays: sortHolidays([...p.holidays, range]) } : p))
-    setPeople(updated)
-    for (const p of updated) if (idSet.has(p.id)) upsertPerson(p)
-    setBulkOpen(false)
-    flashSaved()
-  }
-
   return (
     <Container narrow>
       <PageHead
         title="People"
         lede="Each person's working week and time off. Dashboards use these to work out how much capacity the team really has."
       >
-        <div className="flex flex-wrap items-center gap-2">
-          {people.length > 0 && !bulkOpen && (
-            <Button variant="secondary" onClick={() => setBulkOpen(true)}>
-              <Icon name="calendar" /> Add shared time off
-            </Button>
-          )}
-          <Button onClick={add}>
-            <Icon name="plus" /> Add person
-          </Button>
-        </div>
+        <Button onClick={add}>
+          <Icon name="plus" /> Add person
+        </Button>
       </PageHead>
-
-      {bulkOpen && people.length > 0 && (
-        <BulkAddPanel people={people} onApply={applyBulkHoliday} onClose={() => setBulkOpen(false)} />
-      )}
 
       {people.length === 0 ? (
         <EmptyState icon="users" title="No people yet">

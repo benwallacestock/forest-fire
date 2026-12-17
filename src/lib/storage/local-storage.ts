@@ -11,7 +11,7 @@ const KEY_ISSUES_CACHE = 'forestfire.issues.v1'
 
 /** Migrate older shapes on load:
  *   - peopleIds: string[] → peopleAssignments: PersonAssignment[]
- *   - drop teamHolidays (now per-person bulk-add)
+ *   - drop teamHolidays (time off is per person)
  */
 function migrateDashboard(d: DashboardConfig): DashboardConfig {
   const legacy = d as unknown as { peopleIds?: string[]; peopleAssignments?: unknown[]; teamHolidays?: unknown }
