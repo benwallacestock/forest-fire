@@ -1,25 +1,19 @@
-import {
-  workingDaysBetween,
-  type ISODate,
-} from "../date/working-days";
-import { capacityUsage } from "../people/capacity";
-import type { Person } from "../people/types";
-import { bucketAtEod, stateAtEod } from "../linear/status-history";
-import type { LinearIssue, StateBucket } from "../linear/types";
-import type { DashboardConfig, DashboardSnapshot, Rag } from "./types";
-import { computeRollingVelocity, velocityWindowDays } from "./velocity";
+import { type ISODate, workingDaysBetween } from '../date/working-days'
+import { bucketAtEod, stateAtEod } from '../linear/status-history'
+import type { LinearIssue, StateBucket } from '../linear/types'
+import { capacityUsage } from '../people/capacity'
+import type { Person } from '../people/types'
+import type { DashboardConfig, DashboardSnapshot, Rag } from './types'
+import { computeRollingVelocity, velocityWindowDays } from './velocity'
 
-export function ragFromPercents(
-  actualPct: number,
-  expectedPct: number,
-): Rag {
-  if (actualPct >= expectedPct - 5) return "green";
-  if (actualPct >= expectedPct - 20) return "amber";
-  return "red";
+export function ragFromPercents(actualPct: number, expectedPct: number): Rag {
+  if (actualPct >= expectedPct - 5) return 'green'
+  if (actualPct >= expectedPct - 20) return 'amber'
+  return 'red'
 }
 
 function sumPts(issues: LinearIssue[]): number {
-  return issues.reduce((s, i) => s + (i.estimate ?? 0), 0);
+  return issues.reduce((s, i) => s + (i.estimate ?? 0), 0)
 }
 
 /**
@@ -35,55 +29,51 @@ export function computeSnapshot(
   issues: LinearIssue[],
   asOf: ISODate,
 ): DashboardSnapshot {
-  const workingDays = workingDaysBetween(config.startDate, config.targetDate);
-  const totalDays = workingDays.length;
+  const workingDays = workingDaysBetween(config.startDate, config.targetDate)
+  const totalDays = workingDays.length
   // elapsed = working days from start through asOf (inclusive), capped at total
-  const elapsedDays = Math.min(
-    workingDays.filter((d) => d <= asOf).length,
-    totalDays,
-  );
-  const remainingDays = Math.max(0, totalDays - elapsedDays);
+  const elapsedDays = Math.min(workingDays.filter((d) => d <= asOf).length, totalDays)
+  const remainingDays = Math.max(0, totalDays - elapsedDays)
 
   // Active scope at asOf: issues created by then and not cancelled/archived by then.
   const inScope = issues.filter((iss) => {
-    const created = new Date(iss.createdAt);
-    if (created > new Date(asOf + "T23:59:59")) return false;
-    if (
-      iss.canceledAt &&
-      new Date(iss.canceledAt) <= new Date(asOf + "T23:59:59")
-    )
-      return false;
-    if (
-      iss.archivedAt &&
-      new Date(iss.archivedAt) <= new Date(asOf + "T23:59:59")
-    )
-      return false;
-    return true;
-  });
+    const created = new Date(iss.createdAt)
+    if (created > new Date(asOf + 'T23:59:59')) return false
+    if (iss.canceledAt && new Date(iss.canceledAt) <= new Date(asOf + 'T23:59:59')) return false
+    if (iss.archivedAt && new Date(iss.archivedAt) <= new Date(asOf + 'T23:59:59')) return false
+    return true
+  })
 
   // Bucket each in-scope issue
   const byBucket: Record<StateBucket, LinearIssue[]> = {
-    done: [], staging: [], review: [], dev: [], blocked: [], todo: [],
-  };
+    done: [],
+    staging: [],
+    review: [],
+    dev: [],
+    blocked: [],
+    todo: [],
+  }
   for (const iss of inScope) {
-    const b = bucketAtEod(iss, asOf, config.bucketMapping);
-    if (b) byBucket[b].push(iss);
+    const b = bucketAtEod(iss, asOf, config.bucketMapping)
+    if (b) byBucket[b].push(iss)
   }
 
-  const totalPts = sumPts(inScope);
-  const shippedPts = sumPts(byBucket.done) + sumPts(byBucket.staging);
-  const reviewPts = sumPts(byBucket.review);
-  const devPts = sumPts(byBucket.dev);
-  const inFlightPts = reviewPts + devPts;
-  const notStartedPts = sumPts(byBucket.todo);
+  const totalPts = sumPts(inScope)
+  const shippedPts = sumPts(byBucket.done) + sumPts(byBucket.staging)
+  const reviewPts = sumPts(byBucket.review)
+  const devPts = sumPts(byBucket.dev)
+  const inFlightPts = reviewPts + devPts
+  const notStartedPts = sumPts(byBucket.todo)
 
-  const { used: capacityUsed, total: capacityTotal, ratio: capacityRatio } =
-    capacityUsage(people, config.peopleAssignments, workingDays, asOf);
+  const {
+    used: capacityUsed,
+    total: capacityTotal,
+    ratio: capacityRatio,
+  } = capacityUsage(people, config.peopleAssignments, workingDays, asOf)
 
-  const expectedPct = capacityRatio * 100;
-  const actualPct = totalPts > 0 ? (shippedPts / totalPts) * 100 : 0;
-  const inFlightPct =
-    totalPts > 0 ? ((shippedPts + inFlightPts) / totalPts) * 100 : 0;
+  const expectedPct = capacityRatio * 100
+  const actualPct = totalPts > 0 ? (shippedPts / totalPts) * 100 : 0
+  const inFlightPct = totalPts > 0 ? ((shippedPts + inFlightPts) / totalPts) * 100 : 0
 
   // Velocity is "pts per dev-day" averaged over a trailing 2-week window — responds
   // to recent changes (e.g. team ramping up) instead of being dragged down by a slow
@@ -98,11 +88,10 @@ export function computeSnapshot(
     config.startDate,
     config.bucketMapping,
     velocityWindowDays(config),
-  );
-  const actualVelocity = rolling.velocity;
-  const capacityRemaining = capacityTotal - capacityUsed;
-  const requiredVelocity =
-    capacityRemaining > 0 ? (totalPts - shippedPts) / capacityRemaining : 0;
+  )
+  const actualVelocity = rolling.velocity
+  const capacityRemaining = capacityTotal - capacityUsed
+  const requiredVelocity = capacityRemaining > 0 ? (totalPts - shippedPts) / capacityRemaining : 0
 
   return {
     asOf,
@@ -129,8 +118,8 @@ export function computeSnapshot(
     actualVelocity,
     requiredVelocity,
     rag: ragFromPercents(actualPct, expectedPct),
-  };
+  }
 }
 
 /** Re-export for component use. */
-export { stateAtEod, workingDaysBetween };
+export { stateAtEod, workingDaysBetween }

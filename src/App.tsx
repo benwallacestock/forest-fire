@@ -1,36 +1,41 @@
-import { useEffect, useState } from "react";
-import { HashRouter, Link, NavLink, Route, Routes } from "react-router";
-import { DashboardListPage } from "./components/DashboardListPage";
-import { DashboardDetailPage } from "./components/DashboardDetailPage";
-import { DashboardEditPage } from "./components/DashboardEditPage";
-import { PeopleEditorPage } from "./components/PeopleEditorPage";
-import { AuthButton } from "./components/AuthButton";
-import { OAuthCallbackPage } from "./components/OAuthCallbackPage";
-import { LandingPage, REPO_URL } from "./components/LandingPage";
-import { AUTH_CHANGED, loadDashboards, loadLinearAuth } from "./lib/storage/local-storage";
-import { Icon } from "./components/ui";
+import { useEffect, useState } from 'react'
+import { HashRouter, Link, NavLink, Route, Routes } from 'react-router'
+import { AuthButton } from './components/AuthButton'
+import { DashboardDetailPage } from './components/DashboardDetailPage'
+import { DashboardEditPage } from './components/DashboardEditPage'
+import { DashboardListPage } from './components/DashboardListPage'
+import { LandingPage, REPO_URL } from './components/LandingPage'
+import { OAuthCallbackPage } from './components/OAuthCallbackPage'
+import { PeopleEditorPage } from './components/PeopleEditorPage'
+import { Icon } from './components/ui'
+import { AUTH_CHANGED, loadDashboards, loadLinearAuth } from './lib/storage/local-storage'
 
 /** True once this browser has something to show: a Linear connection, or dashboards made earlier. */
 function useSetUp(): boolean {
-  const read = () => loadDashboards().length > 0 || !!loadLinearAuth();
-  const [setUp, setSetUp] = useState(read);
+  const read = () => loadDashboards().length > 0 || !!loadLinearAuth()
+  const [setUp, setSetUp] = useState(read)
   useEffect(() => {
-    const sync = () => setSetUp(read());
-    window.addEventListener(AUTH_CHANGED, sync);
-    window.addEventListener("storage", sync);
-    return () => { window.removeEventListener(AUTH_CHANGED, sync); window.removeEventListener("storage", sync); };
-  }, []);
-  return setUp;
+    const sync = () => setSetUp(read())
+    window.addEventListener(AUTH_CHANGED, sync)
+    window.addEventListener('storage', sync)
+    return () => {
+      window.removeEventListener(AUTH_CHANGED, sync)
+      window.removeEventListener('storage', sync)
+    }
+  }, [])
+  return setUp
 }
 
 export function App() {
-  const setUp = useSetUp();
+  const setUp = useSetUp()
   return (
     <HashRouter>
       <header className="topbar">
         <div className="topbar-inner">
           <Link to="/" className="brand">
-            <span className="brand-mark"><Icon name="flame" size={16} /></span>
+            <span className="brand-mark">
+              <Icon name="flame" size={16} />
+            </span>
             <span className="brand-name">Forest Fire</span>
           </Link>
           {/* The app's own navigation appears once there is an app to navigate: until then this is its front page. */}
@@ -39,7 +44,7 @@ export function App() {
               <NavLink
                 to="/"
                 // Dashboards stays lit on its detail and edit pages too.
-                className={({ isActive }) => (isActive || location.hash.startsWith("#/dashboards") ? "active" : "")}
+                className={({ isActive }) => (isActive || location.hash.startsWith('#/dashboards') ? 'active' : '')}
                 end
               >
                 Dashboards
@@ -48,7 +53,9 @@ export function App() {
             </nav>
           ) : (
             <nav className="topnav topnav-end" aria-label="Main">
-              <a href={REPO_URL} target="_blank" rel="noreferrer">GitHub</a>
+              <a href={REPO_URL} target="_blank" rel="noreferrer">
+                GitHub
+              </a>
             </nav>
           )}
           <AuthButton />
@@ -71,5 +78,5 @@ export function App() {
         </Routes>
       )}
     </HashRouter>
-  );
+  )
 }

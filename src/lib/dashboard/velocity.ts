@@ -1,64 +1,60 @@
-import { fromISO, toISO, type ISODate } from "../date/working-days";
-import { personDaysOn } from "../people/capacity";
-import { bucketAtEod } from "../linear/status-history";
-import type { LinearIssue, BucketMapping } from "../linear/types";
-import type { Person } from "../people/types";
-import type { PersonAssignment } from "./types";
+import { fromISO, type ISODate, toISO } from '../date/working-days'
+import { bucketAtEod } from '../linear/status-history'
+import type { BucketMapping, LinearIssue } from '../linear/types'
+import { personDaysOn } from '../people/capacity'
+import type { Person } from '../people/types'
+import type { PersonAssignment } from './types'
 
 /** Default rolling-velocity window in CALENDAR days (≈ 2 working weeks). */
-export const ROLLING_WINDOW_DAYS = 14;
+export const ROLLING_WINDOW_DAYS = 14
 
 /** The windows a dashboard can average its velocity over. 0 means since the project started. */
 export const VELOCITY_WINDOWS = [
-  { days: 7, short: "1 wk", phrase: "last week" },
-  { days: 14, short: "2 wks", phrase: "last 2 wks" },
-  { days: 28, short: "4 wks", phrase: "last 4 wks" },
-  { days: 0, short: "All", phrase: "whole project" },
-] as const;
+  { days: 7, short: '1 wk', phrase: 'last week' },
+  { days: 14, short: '2 wks', phrase: 'last 2 wks' },
+  { days: 28, short: '4 wks', phrase: 'last 4 wks' },
+  { days: 0, short: 'All', phrase: 'whole project' },
+] as const
 
 /** The window a dashboard asks for, as calendar days to look back. */
 export function velocityWindowDays(config: { velocityWindowDays?: number }): number {
-  const days = config.velocityWindowDays ?? ROLLING_WINDOW_DAYS;
+  const days = config.velocityWindowDays ?? ROLLING_WINDOW_DAYS
   // "Whole project": further back than any start date, so the window opens at the start.
-  return days > 0 ? days : 36500;
+  return days > 0 ? days : 36500
 }
 
 /** How to say a dashboard's window: "last 2 wks", "whole project". */
 export function velocityWindowPhrase(config: { velocityWindowDays?: number }): string {
-  const days = config.velocityWindowDays ?? ROLLING_WINDOW_DAYS;
-  return VELOCITY_WINDOWS.find((w) => w.days === days)?.phrase ?? `last ${days} days`;
+  const days = config.velocityWindowDays ?? ROLLING_WINDOW_DAYS
+  return VELOCITY_WINDOWS.find((w) => w.days === days)?.phrase ?? `last ${days} days`
 }
 
 function shiftDays(iso: ISODate, deltaDays: number): ISODate {
-  const d = fromISO(iso);
-  d.setDate(d.getDate() + deltaDays);
-  return toISO(d);
+  const d = fromISO(iso)
+  d.setDate(d.getDate() + deltaDays)
+  return toISO(d)
 }
 
 /** Total pts that were in a shipped bucket (Done or In Staging) at EOD of `date`. */
-export function shippedPtsAt(
-  issues: LinearIssue[],
-  date: ISODate,
-  bucketMapping?: BucketMapping,
-): number {
+export function shippedPtsAt(issues: LinearIssue[], date: ISODate, bucketMapping?: BucketMapping): number {
   return issues.reduce((s, iss) => {
-    const b = bucketAtEod(iss, date, bucketMapping);
-    if (b === "done" || b === "staging") return s + (iss.estimate ?? 0);
-    return s;
-  }, 0);
+    const b = bucketAtEod(iss, date, bucketMapping)
+    if (b === 'done' || b === 'staging') return s + (iss.estimate ?? 0)
+    return s
+  }, 0)
 }
 
 export interface RollingVelocity {
   /** Points per dev-day, averaged across the rolling window. */
-  velocity: number;
+  velocity: number
   /** Points shipped within the window. */
-  recentShipped: number;
+  recentShipped: number
   /** Person-days consumed within the window. */
-  recentCapacity: number;
+  recentCapacity: number
   /** The day before the window opens (never earlier than the day before project start). */
-  windowStart: ISODate;
+  windowStart: ISODate
   /** Number of working days the window actually covered. */
-  windowDays: number;
+  windowDays: number
 }
 
 /**
@@ -76,28 +72,25 @@ export function computeRollingVelocity(
   bucketMapping?: BucketMapping,
   calendarWindowDays: number = ROLLING_WINDOW_DAYS,
 ): RollingVelocity {
-  let windowStart = shiftDays(asOf, -calendarWindowDays);
+  let windowStart = shiftDays(asOf, -calendarWindowDays)
   // The window is (windowStart, asOf]. Early in a project, open it the day before
   // the start so day one's shipped work and capacity are both counted.
-  const dayBeforeStart = shiftDays(projectStart, -1);
-  if (windowStart < dayBeforeStart) windowStart = dayBeforeStart;
+  const dayBeforeStart = shiftDays(projectStart, -1)
+  if (windowStart < dayBeforeStart) windowStart = dayBeforeStart
 
-  const startShipped = shippedPtsAt(issues, windowStart, bucketMapping);
-  const nowShipped = shippedPtsAt(issues, asOf, bucketMapping);
-  const recentShipped = Math.max(0, nowShipped - startShipped);
+  const startShipped = shippedPtsAt(issues, windowStart, bucketMapping)
+  const nowShipped = shippedPtsAt(issues, asOf, bucketMapping)
+  const recentShipped = Math.max(0, nowShipped - startShipped)
 
-  const recentDays = workingDays.filter((d) => d > windowStart && d <= asOf);
-  const recentCapacity = recentDays.reduce(
-    (s, d) => s + personDaysOn(people, assignments, d),
-    0,
-  );
+  const recentDays = workingDays.filter((d) => d > windowStart && d <= asOf)
+  const recentCapacity = recentDays.reduce((s, d) => s + personDaysOn(people, assignments, d), 0)
 
-  const velocity = recentCapacity > 0 ? recentShipped / recentCapacity : 0;
+  const velocity = recentCapacity > 0 ? recentShipped / recentCapacity : 0
   return {
     velocity,
     recentShipped,
     recentCapacity,
     windowStart,
     windowDays: recentDays.length,
-  };
+  }
 }
