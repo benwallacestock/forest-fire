@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { DateRange } from '../lib/date/ranges'
 import { halvesOff, setDayOff } from '../lib/date/ranges'
 import { toISO } from '../lib/date/working-days'
@@ -26,6 +26,7 @@ import {
   WeekDots,
   WeekdayPicker,
 } from './ui'
+import { useTimeOffDrag } from './useTimeOffDrag'
 
 function newPerson(): Person {
   return {
@@ -60,18 +61,6 @@ const HALF_ON = 'w-1/2 bg-accent group-hover:text-white hover:bg-accent-hover'
 const HALF_FREE =
   'w-[calc(50%-3px)] group-hover:bg-sunken group-hover:text-muted group-hover:hover:bg-accent-border group-hover:hover:text-accent-hover'
 
-/** Every date from one day to another, either way round, inclusive. */
-function daysBetween(a: string, b: string): string[] {
-  const [from, to] = a <= b ? [a, b] : [b, a]
-  const out: string[] = []
-  const d = new Date(`${from}T00:00:00`)
-  while (toISO(d) <= to) {
-    out.push(toISO(d))
-    d.setDate(d.getDate() + 1)
-  }
-  return out
-}
-
 /**
  * Time off as a calendar. Each day is two halves: click the left half for the
  * morning, the right half for the afternoon. Drag to book everything from the
@@ -90,49 +79,7 @@ function TimeOffCalendar({ person, onChange }: { person: Person; onChange: (holi
       const d = new Date(y, m + by, 1)
       return [d.getFullYear(), d.getMonth()] as const
     })
-  const worksOn = (iso: string) => person.weeklySchedule.includes(new Date(`${iso}T00:00:00`).getDay())
-
-  // A press in progress: the half it began on, the time off as it was then, whether it is giving time back,
-  // the half it was last over, and whether it has left the half it began on.
-  const press = useRef<{
-    iso: string
-    half: 'am' | 'pm'
-    base: DateRange[]
-    clear: boolean
-    over: string
-    dragged: boolean
-  } | null>(null)
-  const latest = useRef({ onChange })
-  latest.current = { onChange }
-  useEffect(() => {
-    const up = () => {
-      const p = press.current
-      press.current = null
-      if (!p || p.dragged) return
-      // A plain click: flip the half that was clicked.
-      const off = halvesOff(p.base, p.iso)
-      latest.current.onChange(setDayOff(p.base, p.iso, { ...off, [p.half]: !off[p.half] }))
-    }
-    window.addEventListener('mouseup', up)
-    return () => window.removeEventListener('mouseup', up)
-  }, [])
-  function dragTo(iso: string, half: 'am' | 'pm') {
-    const p = press.current
-    if (!p || p.over === iso + half) return
-    p.over = iso + half
-    p.dragged = true
-    // The stretch runs from the earlier of the two halves to the later, whichever way the drag went.
-    const [from, to] = p.iso + p.half <= iso + half ? [p, { iso, half }] : [{ iso, half }, p]
-    let next = p.base
-    for (const d of daysBetween(from.iso, to.iso)) {
-      if (!worksOn(d)) continue
-      const was = halvesOff(p.base, d)
-      const am = d !== from.iso || from.half === 'am'
-      const pm = d !== to.iso || to.half === 'pm'
-      next = setDayOff(next, d, { am: am ? !p.clear : was.am, pm: pm ? !p.clear : was.pm })
-    }
-    onChange(next)
-  }
+  const drag = useTimeOffDrag()
 
   const month = (offset: number) => {
     const start = new Date(first[0], first[1] + offset, 1)
@@ -202,24 +149,8 @@ function TimeOffCalendar({ person, onChange }: { person: Person; onChange: (holi
                 aria-pressed={works ? off.am || off.pm : undefined}
                 aria-label={`${label}${!works ? ', not a working day' : off.am && off.pm ? ', off' : off.am ? ', morning off' : off.pm ? ', afternoon off' : ''}`}
                 title={!works ? 'Not a working day' : undefined}
-                onMouseDown={(e) => {
-                  if (e.button !== 0) return
-                  const box = e.currentTarget.getBoundingClientRect()
-                  const half = e.clientX < box.left + box.width / 2 ? 'am' : 'pm'
-                  press.current = {
-                    iso,
-                    half,
-                    base: person.holidays,
-                    clear: off[half],
-                    over: iso + half,
-                    dragged: false,
-                  }
-                }}
-                onMouseMove={(e) => {
-                  if (!press.current) return
-                  const box = e.currentTarget.getBoundingClientRect()
-                  dragTo(iso, e.clientX < box.left + box.width / 2 ? 'am' : 'pm')
-                }}
+                onMouseDown={(e) => drag.begin(e, person, iso, onChange)}
+                onMouseMove={(e) => drag.move(e, person, iso)}
                 // From the keyboard there are no halves to aim at: flip the whole day.
                 onClick={(e) => {
                   if (e.detail === 0)
@@ -429,7 +360,7 @@ export function PeopleEditorPage() {
   }
 
   return (
-    <Container narrow>
+    <Container>
       <PageHead
         title="People"
         lede="Each person's working week and time off. Dashboards use these to work out how much capacity the team really has."
@@ -452,6 +383,7 @@ export function PeopleEditorPage() {
             <TeamTimeline
               people={people}
               colorOf={personColor}
+              onChange={update}
               onOpen={(id) => {
                 setExpandedId(id)
                 // Once it has opened, bring it into view.
