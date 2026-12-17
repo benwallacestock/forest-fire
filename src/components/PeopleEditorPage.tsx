@@ -220,11 +220,26 @@ function TimeOffCalendar({ person, onChange }: { person: Person; onChange: (holi
     const lead = (start.getDay() + 6) % 7
     return (
       <div key={offset}>
-        <div className="mb-2 text-sm font-semibold">
-          {start.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}
+        {/* The month's name, with the arrow that moves the pair of months at the outer end of each. */}
+        <div className="mb-2 grid grid-cols-[32px_1fr_32px] items-center">
+          {offset === 0 ? (
+            <IconButton onClick={() => step(-1)} aria-label="Earlier months" title="Earlier">
+              <Icon name="chevronLeft" />
+            </IconButton>
+          ) : (
+            <span />
+          )}
+          <span className="text-center text-base font-semibold">
+            {start.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}
+          </span>
+          {offset === 1 && (
+            <IconButton onClick={() => step(1)} aria-label="Later months" title="Later">
+              <Icon name="chevronRight" />
+            </IconButton>
+          )}
         </div>
         {/* No gap between days, so time off that runs on reads as one bar. */}
-        <div className="grid grid-cols-[repeat(7,48px)] gap-x-0 gap-y-1 select-none">
+        <div className="grid grid-cols-[repeat(7,44px)] gap-x-0 gap-y-1 select-none">
           {WEEKDAY_INITIALS.map((w, i) => (
             <span key={WEEKDAY_NAMES[i]} className="grid h-[22px] place-items-center text-2xs font-semibold text-faint">
               {w}
@@ -347,17 +362,16 @@ function TimeOffCalendar({ person, onChange }: { person: Person; onChange: (holi
   }
 
   return (
-    <div className="mb-3">
-      <div className="mb-1 flex gap-1">
-        <IconButton onClick={() => step(-1)} aria-label="Earlier months" title="Earlier">
-          <Icon name="chevronLeft" />
-        </IconButton>
-        <IconButton onClick={() => step(1)} aria-label="Later months" title="Later">
-          <Icon name="chevronRight" />
-        </IconButton>
+    <div className="rounded-md border border-border bg-surface-2 p-5 max-sm:p-3">
+      <div className="flex flex-wrap items-start justify-center gap-x-8 gap-y-6">
+        {month(0)}
+        {month(1)}
       </div>
       {/* The key: the left half of a day is its morning, the right half its afternoon. */}
-      <ul className="mb-3 flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted" aria-label="How time off is shown">
+      <ul
+        className="mt-5 flex flex-wrap justify-center gap-x-5 gap-y-2 border-t border-border pt-4 text-xs text-muted"
+        aria-label="How time off is shown"
+      >
         <li className={KEY_ITEM}>
           <span className={SWATCH}>
             <i className="flex-1 bg-accent" />
@@ -380,10 +394,6 @@ function TimeOffCalendar({ person, onChange }: { person: Person; onChange: (holi
           Whole day off
         </li>
       </ul>
-      <div className="flex flex-wrap items-start gap-x-8 gap-y-4">
-        {month(0)}
-        {month(1)}
-      </div>
     </div>
   )
 }
@@ -420,7 +430,7 @@ function PersonCard({
         </>
       }
     >
-      <div className="space-y-6">
+      <div className="space-y-8">
         <Field label="Name">
           <Input
             className="max-w-[360px]"
@@ -442,13 +452,13 @@ function PersonCard({
             <>
               Time off
               {sorted.length > 0 && (
-                <span className="font-medium text-muted">{fmtDayCount(totalHolidayDays)} of work</span>
+                <span className="ml-auto font-medium text-muted">{fmtDayCount(totalHolidayDays)} booked</span>
               )}
             </>
           }
         >
           <TimeOffCalendar person={person} onChange={(holidays) => onChange({ ...person, holidays })} />
-          <Helper className="mt-0!">
+          <Helper>
             Point at a day and click <b>AM</b> or <b>PM</b> to take that half off; click it again to give it back. Drag
             to take everything from one half to another.
           </Helper>

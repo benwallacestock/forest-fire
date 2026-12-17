@@ -878,7 +878,7 @@ export function Disclosure({
         !flat && (open ? 'shadow-md' : 'shadow-sm'),
       )}
     >
-      <Collapsible.Trigger className="group flex w-full items-center gap-3 rounded-md border-0 bg-transparent px-4 py-3 text-left">
+      <Collapsible.Trigger className="group flex w-full items-center gap-3 rounded-md border-0 bg-transparent px-5 py-3.5 text-left">
         {lead}
         <span className="min-w-0 flex-1">
           <span className="block truncate text-base font-semibold">{title}</span>
@@ -888,7 +888,7 @@ export function Disclosure({
           <Icon name="chevronDown" />
         </span>
       </Collapsible.Trigger>
-      <Collapsible.Panel className="border-t border-border px-4 pt-6 pb-6">{children}</Collapsible.Panel>
+      <Collapsible.Panel className="border-t border-border p-6 max-sm:p-4">{children}</Collapsible.Panel>
     </Collapsible.Root>
   )
 }
