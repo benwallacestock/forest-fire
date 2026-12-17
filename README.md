@@ -1,6 +1,7 @@
 <p align="center"><img src="public/logo-512.png" width="112" alt="Forest Fire"></p>
 <h1 align="center">Forest Fire</h1>
 <p align="center"><b>Know if you'll hit the date while there's still time to do something about it.</b><br>Burnup dashboards for <a href="https://linear.app">Linear</a> that forecast when each goal lands, measured against the days your team really has.</p>
+<p align="center"><a href="https://forest-fire.bnjmn.ws"><b>forest-fire.bnjmn.ws</b></a></p>
 
 > **Vibe coded.** All of Forest Fire was written by Claude, with human direction: nobody has read every line. The maths has unit tests and the app is used on real projects, but it is young. It only ever reads from Linear, so the worst it can do is show you a wrong number. Check a forecast that matters before you act on it.
 
@@ -22,7 +23,7 @@ Then one click copies the whole dashboard as an image, for Slack or a weekly upd
 
 ## Use it
 
-Open the site, connect Linear, pick a project, milestone, cycle or filter, and add the team. It takes a couple of minutes.
+Open [forest-fire.bnjmn.ws](https://forest-fire.bnjmn.ws), connect Linear, pick a project, milestone, cycle or filter, and add the team. It takes a couple of minutes.
 
 There are two ways to connect. Both only read from Linear.
 

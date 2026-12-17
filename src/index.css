@@ -127,6 +127,7 @@ button { font: inherit; color: inherit; }
   box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.12);
 }
 .topnav { display: flex; gap: var(--s-1); flex: 1; }
+.topnav-end { justify-content: flex-end; }
 .topnav a {
   padding: 6px 12px;
   border-radius: 999px;
