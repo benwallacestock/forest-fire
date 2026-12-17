@@ -1,0 +1,7 @@
+allowBuilds:
+  # Wrangler's bundler and runtime: their install scripts check or fetch
+  # the platform binary.
+  esbuild: true
+  workerd: true
+  # Its install script only prints a version notice.
+  protobufjs: false

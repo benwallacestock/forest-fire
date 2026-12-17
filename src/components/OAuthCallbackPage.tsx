@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router";
 import { completeAuth } from "../lib/linear/oauth";
 import { LINEAR_CLIENT_ID, LINEAR_REDIRECT_URI } from "../lib/linear/config";
 import { saveLinearAuth } from "../lib/storage/local-storage";

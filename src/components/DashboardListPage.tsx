@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { loadDashboards, loadIssuesCache, loadPeople } from "../lib/storage/local-storage";
 import { computeSnapshot } from "../lib/dashboard/compute";
 import { applyEstimateSource } from "../lib/dashboard/estimates";

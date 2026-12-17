@@ -1,6 +1,6 @@
 import { useId, useEffect, useMemo, useRef, useState } from "react";
 import { velocityWindowPhrase } from "../lib/dashboard/velocity";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router";
 import {
   loadDashboards,
   loadPeople,

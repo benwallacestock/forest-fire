@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { buildChartSeries } from "../lib/dashboard/chart-data";
 import { computeSnapshot } from "../lib/dashboard/compute";
 import { planGoals } from "../lib/dashboard/goal-plan";

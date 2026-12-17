@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { HashRouter, Link, NavLink, Route, Routes } from "react-router-dom";
+import { HashRouter, Link, NavLink, Route, Routes } from "react-router";
 import { DashboardListPage } from "./components/DashboardListPage";
 import { DashboardDetailPage } from "./components/DashboardDetailPage";
 import { DashboardEditPage } from "./components/DashboardEditPage";
