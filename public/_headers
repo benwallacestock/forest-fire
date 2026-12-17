@@ -1,0 +1,10 @@
+# Cloudflare response headers.
+
+/*
+  # The page may talk to itself and to Linear's API, and nothing else. A person's Linear API key is kept
+  # in this browser, so no other origin's script is ever allowed to run here.
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.linear.app data: blob:; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
