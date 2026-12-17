@@ -42,20 +42,21 @@ That also means dashboards live in one browser. They don't sync between people o
 - **Velocity** over the last week, two weeks, four weeks or the whole project, in points per person-day.
 - **Pace needed** for each goal beside the pace the team has, and a realistic date when the two disagree.
 - **A team strip** under the chart showing how many people are in each day.
-- **Time off on a calendar**: click a morning or an afternoon, or drag across days.
+- **Time off for the whole team on one grid**: click a morning or an afternoon, drag along a row for a stretch, or drag down the rows to take the same days for several people.
+- **Share by link**: pick dashboards and people, copy a link, and whoever opens it chooses what to take.
 - **Estimates from ticket text**, for teams that write them in the description and not in Linear's estimate field.
 - **A scrubber** to see the dashboard as it stood on any past day.
 - **Export** as a PNG, to download or copy.
 
 ## Run it yourself
 
-Needs Node 24 (see `.node-version`).
+Needs Node 24 (see `.node-version`) and pnpm.
 
 ```bash
-npm install
-npm run dev        # http://localhost:5173
-npm test
-npm run build      # static site in dist/
+pnpm install
+pnpm dev        # http://localhost:5173
+pnpm test
+pnpm build      # static site in dist/
 ```
 
 **Sign in with Linear** is optional. Without it, people connect with an API key.
@@ -64,11 +65,11 @@ npm run build      # static site in dist/
 2. Add a redirect URL for each address you serve from, ending in `#/oauth/callback`, for example `http://localhost:5173/#/oauth/callback`.
 3. Put its client ID in `.env` as `VITE_LINEAR_CLIENT_ID` (see `.env.example`). It is not a secret: the sign-in uses PKCE, so there is no client secret.
 
-**Hosting.** The build is plain static files, so any static host works. The repository is set up for Cloudflare Workers static assets (`wrangler.jsonc`): build with `npm run build`, deploy with `npx wrangler deploy`, and set `VITE_LINEAR_CLIENT_ID` as a build variable if you want the sign-in.
+**Hosting.** The build is plain static files, so any static host works. The repository is set up for Cloudflare Workers static assets (`wrangler.jsonc`): build with `pnpm build`, deploy with `npx wrangler deploy`, and set `VITE_LINEAR_CLIENT_ID` as a build variable if you want the sign-in.
 
 ## How it is put together
 
-React, TypeScript and Vite. Routing is hash-based, so no server rewrites are needed.
+React, TypeScript and Vite, styled with Tailwind, with Base UI for dialogs, menus and the like. Routing is hash-based, so no server rewrites are needed.
 
 - `src/components/` — the pages, and `BurnupChart.tsx`, the chart, drawn by hand as SVG.
 - `src/lib/dashboard/` — the maths: the snapshot, the chart's series, velocity, goals and forecasts.
