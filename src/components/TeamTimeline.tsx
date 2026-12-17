@@ -22,7 +22,7 @@ const LONG: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric', mon
 /**
  * Everyone's time off side by side: a row each, a column a day, six weeks at a time. Each day is two
  * halves: click one to take it off, drag along a row to take a stretch, and drag down the rows to take
- * the same days for several people at once. A person's name opens their name and working week.
+ * the same days for several people at once. The button beside a person's name opens their name and working week.
  */
 export function TeamTimeline({
   people,
@@ -122,15 +122,10 @@ export function TeamTimeline({
             return (
               <div key={p.id} className={grid}>
                 <div className="flex min-w-0 items-center gap-1">
-                  <button
-                    type="button"
-                    className="flex min-w-0 flex-1 items-center gap-2 rounded-xs border-0 bg-transparent py-0.5 text-left text-sm font-semibold hover:text-accent"
-                    onClick={() => onOpen(p.id)}
-                    title="Edit their name and working week"
-                  >
+                  <span className="flex min-w-0 flex-1 items-center gap-2 text-sm font-semibold">
                     <Avatar name={p.name} color={color} size="sm" />
                     <span className={cx('truncate', !p.name && 'text-faint')}>{p.name || 'New person'}</span>
-                  </button>
+                  </span>
                   <IconButton onClick={() => onOpen(p.id)} aria-label={`Edit ${p.name || 'this person'}`} title="Edit">
                     <Icon name="more" />
                   </IconButton>
