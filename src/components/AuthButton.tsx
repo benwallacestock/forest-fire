@@ -54,7 +54,9 @@ export function AuthButton() {
         </button>
       ) : (
         <Button size="sm" className="max-[480px]:px-2.5 max-[480px]:text-xs" onClick={connectLinear}>
-          Connect<span className="max-[480px]:hidden">&nbsp;Linear</span>
+          <span>
+            Connect<span className="max-[480px]:hidden"> Linear</span>
+          </span>
         </Button>
       )}
       <Modal

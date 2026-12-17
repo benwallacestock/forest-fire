@@ -5,6 +5,7 @@ import { toISO } from '../lib/date/working-days'
 import { workingDaysOff } from '../lib/people/capacity'
 import type { Person } from '../lib/people/types'
 import { deletePerson, loadPeople, upsertPerson } from '../lib/storage/local-storage'
+import { TeamTimeline } from './TeamTimeline'
 import {
   Avatar,
   Button,
@@ -653,17 +654,33 @@ export function PeopleEditorPage() {
         </EmptyState>
       ) : (
         <>
+          {people.length > 1 && (
+            <TeamTimeline
+              people={people}
+              colorOf={personColor}
+              onOpen={(id) => {
+                setExpandedId(id)
+                // Once it has opened, bring it into view.
+                window.setTimeout(
+                  () => document.getElementById(`person-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+                  50,
+                )
+              }}
+            />
+          )}
           <div className="space-y-2">
             {people.map((p, i) => (
-              <PersonCard
-                key={p.id}
-                person={p}
-                color={personColor(i)}
-                expanded={expandedId === p.id}
-                onToggle={() => setExpandedId(expandedId === p.id ? null : p.id)}
-                onChange={update}
-                onRemove={() => remove(p.id)}
-              />
+              // Somewhere for the timeline to scroll to, clear of the top bar.
+              <div key={p.id} id={`person-${p.id}`} className="scroll-mt-20">
+                <PersonCard
+                  person={p}
+                  color={personColor(i)}
+                  expanded={expandedId === p.id}
+                  onToggle={() => setExpandedId(expandedId === p.id ? null : p.id)}
+                  onChange={update}
+                  onRemove={() => remove(p.id)}
+                />
+              </div>
             ))}
           </div>
           <div className="mt-4">
