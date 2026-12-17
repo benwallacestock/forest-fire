@@ -58,7 +58,7 @@ export interface ChartSeries {
     /** The day it was (or is forecast to be) done; null when the forecast doesn't get there. */
     doneDate: ISODate | null
     doneIdx: number
-    /** Fractional day index where the forecast reaches the level (null if done, or never). */
+    /** Day index of the first whole day the forecast is at or past the level (null if done, or never). */
     cross: number | null
   }[]
   /** Cumulative shipped (Done + In Staging) per day, with forward projection. */
@@ -397,10 +397,9 @@ export function buildChartSeries(
       while (gDone > 0 && l.sized[gDone - 1] && l.remaining[gDone - 1] <= 0) gDone--
     } else if (l.sized[todayIdx] && forecastBasis !== 'none') {
       for (let i = todayIdx + 1; i < days.length; i++) {
-        const a = pace[i - 1] ?? 0
-        const b = pace[i] ?? 0
-        if (b >= level) {
-          cross = b > a ? i - 1 + (level - a) / (b - a) : i
+        if ((pace[i] ?? 0) >= level) {
+          // The first whole day the forecast is at or past the level: a goal is done on a day, not part-way through one.
+          cross = i
           gDone = i
           break
         }

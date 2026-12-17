@@ -94,14 +94,12 @@ export function readGoal(series: ChartSeries) {
   const complete = finish > 0 && shippedNow >= finish
   const doneIdx = series.forecastDoneDate ? days.indexOf(series.forecastDoneDate) : -1
 
-  // Fractional day at which the forecast reaches the finish line (null if it doesn't within what's drawn).
+  // The first whole day the forecast is at or past the finish line (null if it doesn't get there within what's drawn).
   let cross: number | null = null
   if (!complete && finish > 0) {
     for (let i = T + 1; i < days.length; i++) {
-      const a = pace[i - 1] ?? 0
-      const b = pace[i] ?? 0
-      if (b >= finish) {
-        cross = b > a ? i - 1 + (finish - a) / (b - a) : i
+      if ((pace[i] ?? 0) >= finish) {
+        cross = i
         break
       }
     }
