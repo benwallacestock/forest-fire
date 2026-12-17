@@ -7,5 +7,7 @@
   "compatibility_date": "2026-12-01",
   "assets": {
     "directory": "./dist"
-  }
+  },
+  // Lets Workers Builds make a preview of each branch with 'npx wrangler preview'.
+  "previews": {}
 }
