@@ -1175,7 +1175,7 @@ export function DashboardEditPage() {
           <div className="head-main">
             <span className="step-num">2</span>
             <div>
-              <h2>Name, start date and theme</h2>
+              <h2>Name and start date</h2>
               <p>Filled in from Linear when you pick a scope — change anything you like.</p>
             </div>
           </div>
