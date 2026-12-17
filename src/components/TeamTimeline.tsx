@@ -21,8 +21,8 @@ const LONG: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric', mon
 
 /**
  * Everyone's time off side by side: a row each, a column a day, six weeks at a time. Each day is two
- * halves, booked the same way as on a person's own calendar: click a half, or drag from one to another.
- * A person's name opens the rest of their details below.
+ * halves: click one to take it off, drag along a row to take a stretch, and drag down the rows to take
+ * the same days for several people at once. A person's name opens their name and working week.
  */
 export function TeamTimeline({
   people,
@@ -32,12 +32,12 @@ export function TeamTimeline({
 }: {
   people: Person[]
   colorOf: (index: number) => string
-  onChange: (person: Person) => void
+  onChange: (changed: Person[]) => void
   onOpen: (id: string) => void
 }) {
   const [start, setStart] = useState(() => mondayOf(new Date()))
   const today = toISO(new Date())
-  const drag = useTimeOffDrag()
+  const drag = useTimeOffDrag(people, onChange)
   const days = useMemo(
     () =>
       Array.from({ length: WEEKS * 7 }, (_, i) => {
@@ -61,14 +61,15 @@ export function TeamTimeline({
   const mostIn = Math.max(1, ...inEachDay)
 
   // The name column, then a column a week; each week is seven equal days.
-  const grid = 'grid grid-cols-[172px_repeat(6,minmax(0,1fr))] items-center gap-x-2.5'
+  const grid =
+    'grid grid-cols-[204px_repeat(6,minmax(0,1fr))] items-center gap-x-2.5 max-sm:grid-cols-[136px_repeat(6,minmax(0,1fr))]'
   const week = 'grid grid-cols-7 gap-x-0.5'
   const weeks = Array.from({ length: WEEKS }, (_, w) =>
     days.slice(w * 7, w * 7 + 7).map((d, i) => ({ ...d, i: w * 7 + i })),
   )
 
   return (
-    <Card className="mb-4 p-5!">
+    <Card className="p-5!">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <h2 className="text-lg font-semibold tracking-tight">Who's off when</h2>
         <div className="flex items-center gap-1">
@@ -120,15 +121,20 @@ export function TeamTimeline({
             const color = colorOf(pi)
             return (
               <div key={p.id} className={grid}>
-                <button
-                  type="button"
-                  className="flex min-w-0 items-center gap-2 rounded-xs border-0 bg-transparent py-0.5 pr-2 text-left text-sm font-semibold hover:text-accent"
-                  onClick={() => onOpen(p.id)}
-                  title="Open their details"
-                >
-                  <Avatar name={p.name} color={color} size="sm" />
-                  <span className={cx('truncate', !p.name && 'text-faint')}>{p.name || 'New person'}</span>
-                </button>
+                <div className="flex min-w-0 items-center gap-1">
+                  <button
+                    type="button"
+                    className="flex min-w-0 flex-1 items-center gap-2 rounded-xs border-0 bg-transparent py-0.5 text-left text-sm font-semibold hover:text-accent"
+                    onClick={() => onOpen(p.id)}
+                    title="Edit their name and working week"
+                  >
+                    <Avatar name={p.name} color={color} size="sm" />
+                    <span className={cx('truncate', !p.name && 'text-faint')}>{p.name || 'New person'}</span>
+                  </button>
+                  <IconButton onClick={() => onOpen(p.id)} aria-label={`Edit ${p.name || 'this person'}`} title="Edit">
+                    <Icon name="more" />
+                  </IconButton>
+                </div>
                 {weeks.map((w) => (
                   <div key={w[0].iso} className={week}>
                     {w.map(({ iso, dow, date }) => {
@@ -148,7 +154,6 @@ export function TeamTimeline({
                       const half = (on: boolean) =>
                         cx('flex-1 transition-colors duration-80', works && !on && 'hover:bg-border-strong')
                       return (
-                        // biome-ignore lint/a11y/noStaticElementInteractions: a mouse shortcut; the same time off is editable from the keyboard on the person's own calendar
                         <span
                           key={iso}
                           role="img"
@@ -160,10 +165,8 @@ export function TeamTimeline({
                             // Drawn inside the cell, so one row's marker doesn't run into the next.
                             iso === today && 'outline-2 -outline-offset-2 outline-text',
                           )}
-                          onMouseDown={
-                            works ? (e) => drag.begin(e, p, iso, (holidays) => onChange({ ...p, holidays })) : undefined
-                          }
-                          onMouseMove={works ? (e) => drag.move(e, p, iso) : undefined}
+                          onMouseDown={works ? (e) => drag.begin(e, pi, iso) : undefined}
+                          onMouseMove={(e) => drag.move(e, pi, iso)}
                         >
                           {/* The morning on the left, the afternoon on the right, as on their own calendar. */}
                           <i className={half(off.am)} style={off.am ? { background: color } : undefined} />
@@ -201,8 +204,9 @@ export function TeamTimeline({
       </div>
 
       <p className="mt-4 text-xs text-muted">
-        Click the left half of a day for the morning or the right half for the afternoon. Drag along a row to take
-        everything from one half to another; start on time that's already off to give it back.
+        Click the left half of a day for the morning or the right half for the afternoon. Drag along a row to take a
+        stretch off, or down the rows to take the same days for several people. Start on time that's already off to give
+        it back.
       </p>
       <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted" aria-label="How to read this">
         <li className="inline-flex items-center gap-1.5">

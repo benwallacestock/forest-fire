@@ -1,6 +1,5 @@
 import type { MouseEvent } from 'react'
 import { useEffect, useRef } from 'react'
-import type { DateRange } from '../lib/date/ranges'
 import { halvesOff, setDayOff } from '../lib/date/ranges'
 import { toISO } from '../lib/date/working-days'
 import type { Person } from '../lib/people/types'
@@ -26,23 +25,27 @@ function halfAt(e: MouseEvent<HTMLElement>): Half {
 }
 
 /**
- * Booking time off with the mouse, on anything that draws a day as two halves. A click flips the
- * half it lands on. A drag books everything from the half the press began on to the half it is over
- * now (or, starting on a half that's already off, gives those back). Put `begin` on a day's
- * mousedown and `move` on its mousemove.
+ * Booking time off with the mouse on a grid of people (rows) and days (columns), each day drawn as
+ * two halves. A click flips the half it lands on. A drag books a block: along a row, everything from
+ * the half the press began on to the half it is over now; down the rows, the same for each person
+ * between (or, starting on a half that's already off, gives all of it back). Put `begin` on a day's
+ * mousedown and `move` on its mousemove, with the row the day is in.
  */
-export function useTimeOffDrag() {
-  // A press in progress: whose time off, the half it began on, the time off as it was then, whether it
-  // is giving time back, the half it was last over, and whether it has left the half it began on.
+export function useTimeOffDrag(people: Person[], onChange: (changed: Person[]) => void) {
+  // A press in progress: the row and half it began on, everyone as they were then, whether it is
+  // giving time back, where it was last, whether it has moved, and the rows it has reached so far.
   const press = useRef<{
-    person: Person
+    row: number
     iso: string
     half: Half
+    base: Person[]
     clear: boolean
     over: string
     dragged: boolean
-    onChange: (holidays: DateRange[]) => void
+    reached: [number, number]
   } | null>(null)
+  const latest = useRef({ people, onChange })
+  latest.current = { people, onChange }
 
   useEffect(() => {
     const up = () => {
@@ -50,40 +53,61 @@ export function useTimeOffDrag() {
       press.current = null
       if (!p || p.dragged) return
       // A plain click: flip the half that was clicked.
-      const off = halvesOff(p.person.holidays, p.iso)
-      p.onChange(setDayOff(p.person.holidays, p.iso, { ...off, [p.half]: !off[p.half] }))
+      const person = p.base[p.row]
+      const off = halvesOff(person.holidays, p.iso)
+      latest.current.onChange([
+        { ...person, holidays: setDayOff(person.holidays, p.iso, { ...off, [p.half]: !off[p.half] }) },
+      ])
     }
     window.addEventListener('mouseup', up)
     return () => window.removeEventListener('mouseup', up)
   }, [])
 
-  function begin(e: MouseEvent<HTMLElement>, person: Person, iso: string, onChange: (holidays: DateRange[]) => void) {
+  function begin(e: MouseEvent<HTMLElement>, row: number, iso: string) {
     if (e.button !== 0) return
     const half = halfAt(e)
-    const clear = halvesOff(person.holidays, iso)[half]
-    press.current = { person, iso, half, clear, over: iso + half, dragged: false, onChange }
+    const clear = halvesOff(people[row].holidays, iso)[half]
+    press.current = {
+      row,
+      iso,
+      half,
+      base: people,
+      clear,
+      over: `${row}${iso}${half}`,
+      dragged: false,
+      reached: [row, row],
+    }
   }
 
-  function move(e: MouseEvent<HTMLElement>, person: Person, iso: string) {
+  function move(e: MouseEvent<HTMLElement>, row: number, iso: string) {
     const p = press.current
-    // A drag stays with the person it began on.
-    if (!p || p.person.id !== person.id) return
+    if (!p) return
     const half = halfAt(e)
-    if (p.over === iso + half) return
-    p.over = iso + half
+    if (p.over === `${row}${iso}${half}`) return
+    p.over = `${row}${iso}${half}`
     p.dragged = true
+    p.reached = [Math.min(p.reached[0], row), Math.max(p.reached[1], row)]
     // The stretch runs from the earlier of the two halves to the later, whichever way the drag went.
     const [from, to] = p.iso + p.half <= iso + half ? [p, { iso, half }] : [{ iso, half }, p]
-    const base = p.person.holidays
-    let next = base
-    for (const d of daysBetween(from.iso, to.iso)) {
-      if (!p.person.weeklySchedule.includes(new Date(`${d}T00:00:00`).getDay())) continue
-      const was = halvesOff(base, d)
-      const am = d !== from.iso || from.half === 'am'
-      const pm = d !== to.iso || to.half === 'pm'
-      next = setDayOff(next, d, { am: am ? !p.clear : was.am, pm: pm ? !p.clear : was.pm })
+    const days = daysBetween(from.iso, to.iso)
+    const [top, bottom] = [Math.min(p.row, row), Math.max(p.row, row)]
+    const changed: Person[] = []
+    // Rows the drag reached and then left go back to how they were.
+    for (let r = p.reached[0]; r <= p.reached[1]; r++) {
+      const person = p.base[r]
+      let next = person.holidays
+      if (r >= top && r <= bottom) {
+        for (const d of days) {
+          if (!person.weeklySchedule.includes(new Date(`${d}T00:00:00`).getDay())) continue
+          const was = halvesOff(person.holidays, d)
+          const am = d !== from.iso || from.half === 'am'
+          const pm = d !== to.iso || to.half === 'pm'
+          next = setDayOff(next, d, { am: am ? !p.clear : was.am, pm: pm ? !p.clear : was.pm })
+        }
+      }
+      changed.push({ ...person, holidays: next })
     }
-    p.onChange(next)
+    onChange(changed)
   }
 
   return { begin, move }
