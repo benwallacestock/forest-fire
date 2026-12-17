@@ -32,6 +32,7 @@ const ICON_PATHS = {
   edit: 'M11 2.5l2.5 2.5L6 12.5l-3 .5.5-3z',
   trash: 'M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.5 8.5h6l.5-8.5',
   copy: 'M5.5 5.5v-3h8v8h-3M2.5 5.5h8v8h-8z',
+  share: 'M8 10V2.5M5 5l3-3 3 3M3.5 8.5v5h9v-5',
   download: 'M8 2.5v8M4.5 7.5L8 11l3.5-3.5M3 13.5h10',
   calendar: 'M2.5 4h11v9.5h-11zM2.5 7h11M5.5 2.5v3M10.5 2.5v3',
   users:

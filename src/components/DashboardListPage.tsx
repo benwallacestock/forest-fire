@@ -8,6 +8,7 @@ import { toISO } from '../lib/date/working-days'
 import type { LinearIssue } from '../lib/linear/types'
 import type { Person } from '../lib/people/types'
 import { loadDashboards, loadIssuesCache, loadPeople } from '../lib/storage/local-storage'
+import { ShareButton } from './Share'
 import {
   AvatarStack,
   buttonClass,
@@ -127,9 +128,12 @@ export function DashboardListPage() {
         lede="Burnups for your Linear projects, milestones and cycles — measured against the capacity your team actually has."
       >
         {dashboards.length > 0 && (
-          <Link to="/dashboards/new" className={buttonClass()}>
-            <Icon name="plus" /> New dashboard
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <ShareButton />
+            <Link to="/dashboards/new" className={buttonClass()}>
+              <Icon name="plus" /> New dashboard
+            </Link>
+          </div>
         )}
       </PageHead>
 

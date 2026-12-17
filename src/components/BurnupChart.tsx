@@ -24,10 +24,13 @@ const GRID = '#efebe6'
 const RED = '#b91c1c'
 const GREEN = '#15803d'
 const HEIGHT = 380
+/** The plot's top edge, and the height a goal's label needs above its mark. */
+const TOP = 14
+const LABEL_ROOM = 56
 /** Room under the date labels for the strip of who's in each day. */
 const TEAM_STRIP = 38
 /** One entry in the key above the chart: a sample of the line, then what it is. */
-const KEY_ITEM = 'inline-flex items-center gap-[7px] whitespace-nowrap'
+const KEY_ITEM = 'inline-flex min-w-0 items-center gap-[7px]'
 const DAY_FMT: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric', month: 'short' }
 
 interface Props {
@@ -203,9 +206,12 @@ export function BurnupChart({ series }: Props) {
   }, [series])
 
   const yMax = useMemo(() => {
-    const step = tickStep(series.targetYMax)
-    return Math.ceil(series.targetYMax / step) * step
-  }, [series.targetYMax])
+    // Room above the highest goal for its two-line label, so the label never sits against the plot's top edge.
+    const highest = Math.max(0, ...series.goals.map((m) => Math.max(0, ...m.level.map((v) => v ?? 0))))
+    const want = Math.max(series.targetYMax, highest / (1 - LABEL_ROOM / (HEIGHT - 48 - TOP)))
+    // Not rounded up to a gridline: the room is for the label, and a whole extra step would squash the chart.
+    return want
+  }, [series.targetYMax, series.goals])
 
   // Pace needed: from today through each goal's target in turn, so an earlier date isn't skipped over.
   // A goal that's done, or whose date has already gone, has no pace that would still hit it.
@@ -228,7 +234,6 @@ export function BurnupChart({ series }: Props) {
 
   const L = 44
   const R = Math.max(L + 80, width - 16)
-  const TOP = 14
   const hasTeam = series.capacity.length > 0
   const H = HEIGHT + (hasTeam ? TEAM_STRIP : 0)
   const B = HEIGHT - 48
@@ -424,12 +429,41 @@ export function BurnupChart({ series }: Props) {
         [w.at + 12, w.ly - 46, wide, 34],
         [w.at - 12 - wide, w.ly + 7, wide, 34],
       ]
-      const fits = (b: Box) => b[0] >= L + 2 && b[0] + b[2] <= R + 2 && b[1] >= 0 && b[1] + b[3] <= B
+      const fits = (b: Box) => b[0] >= L + 2 && b[0] + b[2] <= R + 2 && b[1] >= TOP + 4 && b[1] + b[3] <= B
+      const clear = spots.find((b) => fits(b) && !obstacles.some((o) => hits(b, o)))
+      if (!clear && wanted.length > 2) {
+        // A crowded chart: no room for this goal's words, so it gets just its number, which its card
+        // above the chart carries too. Pointing at the chart still gives the detail.
+        const at = series.goals.findIndex((m) => m.id === w.id)
+        const cy = w.ly - 17 >= TOP + 8 ? w.ly - 17 : w.ly + 17
+        obstacles.push([w.at - 8, cy - 8, 16, 16])
+        marks.push(
+          <circle
+            key={`goal-n-bg-${w.id}`}
+            cx={w.at}
+            cy={cy}
+            r={7.5}
+            fill={series.goals[at]?.color ?? INK}
+            stroke="#fff"
+            strokeWidth={1.5}
+          />,
+          <text
+            key={`goal-n-${w.id}`}
+            x={w.at}
+            y={cy + 3.5}
+            textAnchor="middle"
+            fontSize={10}
+            fontWeight={700}
+            fill="#fff"
+          >
+            {at + 1}
+          </text>,
+        )
+        return
+      }
       // Nothing clear: keep it below the mark and inside the plot, which at least stays readable.
       const box =
-        spots.find((b) => fits(b) && !obstacles.some((o) => hits(b, o))) ??
-        spots.find(fits) ??
-        ([Math.max(L + 2, Math.min(w.at + 12, R - wide)), w.ly + 7, wide, 34] as Box)
+        clear ?? spots.find(fits) ?? ([Math.max(L + 2, Math.min(w.at + 12, R - wide)), w.ly + 7, wide, 34] as Box)
       obstacles.push(box)
       labelSpots.push([box[0], box[1] + 12])
       marks.push(

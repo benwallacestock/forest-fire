@@ -7,8 +7,9 @@ import { DashboardListPage } from './components/DashboardListPage'
 import { BrandMark, LandingPage, REPO_URL } from './components/LandingPage'
 import { OAuthCallbackPage } from './components/OAuthCallbackPage'
 import { PeopleEditorPage } from './components/PeopleEditorPage'
+import { ImportPage } from './components/Share'
 import { cx } from './components/ui'
-import { AUTH_CHANGED, loadDashboards, loadLinearAuth } from './lib/storage/local-storage'
+import { AUTH_CHANGED, DATA_CHANGED, loadDashboards, loadLinearAuth } from './lib/storage/local-storage'
 
 /** True once this browser has something to show: a Linear connection, or dashboards made earlier. */
 function useSetUp(): boolean {
@@ -17,9 +18,11 @@ function useSetUp(): boolean {
   useEffect(() => {
     const sync = () => setSetUp(read())
     window.addEventListener(AUTH_CHANGED, sync)
+    window.addEventListener(DATA_CHANGED, sync)
     window.addEventListener('storage', sync)
     return () => {
       window.removeEventListener(AUTH_CHANGED, sync)
+      window.removeEventListener(DATA_CHANGED, sync)
       window.removeEventListener('storage', sync)
     }
   }, [])
@@ -81,10 +84,12 @@ export function App() {
           <Route path="/dashboards/:id/edit" element={<DashboardEditPage />} />
           <Route path="/people" element={<PeopleEditorPage />} />
           <Route path="/oauth/callback" element={<OAuthCallbackPage />} />
+          <Route path="/import/:data" element={<ImportPage />} />
         </Routes>
       ) : (
         <Routes>
           <Route path="/oauth/callback" element={<OAuthCallbackPage />} />
+          <Route path="/import/:data" element={<ImportPage />} />
           <Route path="*" element={<LandingPage />} />
         </Routes>
       )}

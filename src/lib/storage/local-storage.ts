@@ -40,6 +40,12 @@ function writeJSON(key: string, value: unknown): void {
   localStorage.setItem(key, JSON.stringify(value))
 }
 
+/** Fired on window whenever the stored dashboards or people change in this tab. */
+export const DATA_CHANGED = 'forestfire:data-changed'
+function announce(): void {
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(DATA_CHANGED))
+}
+
 // ---- dashboards ----
 
 /**
@@ -67,6 +73,7 @@ export function loadDashboards(): DashboardConfig[] {
 }
 export function saveDashboards(list: DashboardConfig[]): void {
   writeJSON(KEY_DASHBOARDS, list)
+  announce()
 }
 export function upsertDashboard(cfg: DashboardConfig): DashboardConfig[] {
   const list = loadDashboards()
@@ -89,6 +96,7 @@ export function loadPeople(): Person[] {
 }
 export function savePeople(list: Person[]): void {
   writeJSON(KEY_PEOPLE, list)
+  announce()
 }
 export function upsertPerson(p: Person): Person[] {
   const list = loadPeople()
