@@ -1,5 +1,6 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import { Icon } from './ui'
+import { Combobox as BaseCombobox } from '@base-ui/react/combobox'
+import { useState } from 'react'
+import { cx, Icon, Spinner } from './ui'
 
 export interface ComboOption {
   value: string
@@ -35,7 +36,17 @@ function highlight(text: string, query: string) {
   )
 }
 
-/** A select you can type into: click or start typing to open, filter, arrow keys + Enter to pick. */
+/** Every word typed has to appear somewhere in the label or the hint. */
+function matches(o: ComboOption, query: string): boolean {
+  const hay = `${o.label} ${o.hint ?? ''}`.toLowerCase()
+  return query
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean)
+    .every((w) => hay.includes(w))
+}
+
+/** A select you can search: open it, type to filter, arrow keys and Enter to pick. */
 export function Combobox({
   options,
   value,
@@ -46,171 +57,102 @@ export function Combobox({
   disabled,
   loading,
 }: Props) {
-  const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
-  const [active, setActive] = useState(0)
-  const rootRef = useRef<HTMLDivElement | null>(null)
-  const triggerRef = useRef<HTMLButtonElement | null>(null)
-  const inputRef = useRef<HTMLInputElement | null>(null)
-  const listRef = useRef<HTMLUListElement | null>(null)
-  const id = useId()
-
   const selected = options.find((o) => o.value === value) ?? null
-
-  const filtered = useMemo(() => {
-    const words = query.toLowerCase().split(/\s+/).filter(Boolean)
-    if (words.length === 0) return options
-    return options.filter((o) => {
-      const hay = `${o.label} ${o.hint ?? ''}`.toLowerCase()
-      return words.every((w) => hay.includes(w))
-    })
-  }, [options, query])
-
-  function openWith(initialQuery = '') {
-    if (disabled) return
-    setQuery(initialQuery)
-    const at = initialQuery ? 0 : options.findIndex((o) => o.value === value)
-    setActive(Math.max(0, at))
-    setOpen(true)
-  }
-  function close(refocus: boolean) {
-    setOpen(false)
-    if (refocus) triggerRef.current?.focus()
-  }
-  function pick(o: ComboOption) {
-    if (o.value !== value) onChange(o.value)
-    close(true)
-  }
-
-  useEffect(() => {
-    if (!open) return
-    inputRef.current?.focus()
-    function onDown(e: MouseEvent) {
-      if (!rootRef.current?.contains(e.target as Node)) setOpen(false)
-    }
-    document.addEventListener('mousedown', onDown)
-    return () => document.removeEventListener('mousedown', onDown)
-  }, [open])
-
-  // Keep the highlighted row in view while arrowing through a long list.
-  useEffect(() => {
-    if (!open) return
-    listRef.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: 'nearest' })
-  }, [open, active, filtered])
-
-  function onTriggerKey(e: React.KeyboardEvent) {
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      e.preventDefault()
-      openWith()
-    } else if (e.key.length === 1 && e.key !== ' ' && !e.metaKey && !e.ctrlKey && !e.altKey) {
-      // Start typing on the closed control to jump straight into a search.
-      e.preventDefault()
-      openWith(e.key)
-    }
-  }
-
-  function onInputKey(e: React.KeyboardEvent) {
-    if (e.key === 'ArrowDown') {
-      e.preventDefault()
-      setActive((i) => (filtered.length ? (i + 1) % filtered.length : 0))
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault()
-      setActive((i) => (filtered.length ? (i - 1 + filtered.length) % filtered.length : 0))
-    } else if (e.key === 'Enter') {
-      e.preventDefault()
-      const o = filtered[active]
-      if (o) pick(o)
-    } else if (e.key === 'Escape') {
-      e.preventDefault()
-      close(true)
-    } else if (e.key === 'Tab') {
-      setOpen(false)
-    }
-  }
+  const shown = query ? options.filter((o) => matches(o, query)).length : options.length
 
   return (
-    <div className={`combo ${open ? 'open' : ''}`} ref={rootRef}>
-      <button
-        type="button"
-        ref={triggerRef}
-        className="combo-trigger"
-        disabled={disabled}
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-labelledby={`${labelId} ${id}-value`}
-        onClick={() => (open ? close(false) : openWith())}
-        onKeyDown={onTriggerKey}
+    <BaseCombobox.Root
+      items={options}
+      value={selected}
+      onValueChange={(next: ComboOption | null) => {
+        if (next && next.value !== value) onChange(next.value)
+      }}
+      inputValue={query}
+      onInputValueChange={setQuery}
+      onOpenChangeComplete={(open) => {
+        if (!open) setQuery('')
+      }}
+      filter={matches}
+      isItemEqualToValue={(a: ComboOption, b: ComboOption) => a.value === b.value}
+      autoHighlight
+      disabled={disabled}
+    >
+      <BaseCombobox.Trigger
+        aria-labelledby={labelId}
+        className={cx(
+          'group flex h-10 w-full items-center gap-2 rounded-sm border border-border-strong bg-surface px-3 text-left text-base shadow-[inset_0_1px_1px_rgba(28,25,23,0.03)]',
+          'transition-[border-color,box-shadow] duration-150 hover:border-faint focus-visible:border-accent focus-visible:shadow-ring focus-visible:outline-none',
+          'data-popup-open:border-accent data-popup-open:shadow-ring',
+          'disabled:cursor-not-allowed disabled:border-border disabled:bg-sunken disabled:shadow-none',
+        )}
       >
-        <span id={`${id}-value`} className={`combo-value ${selected ? '' : 'placeholder'}`}>
+        <span className={cx('min-w-0 flex-1 truncate', !selected && 'text-muted', disabled && 'text-faint')}>
           {selected ? selected.label : placeholder}
         </span>
-        {selected?.hint && <span className="combo-hint">{selected.hint}</span>}
+        {selected?.hint && (
+          <span className="shrink-0 text-xs whitespace-nowrap text-muted tabular-nums">{selected.hint}</span>
+        )}
         {loading ? (
-          <span className="spinner" />
+          <Spinner />
         ) : (
-          <span className="combo-chev">
+          <span className="inline-flex shrink-0 text-muted transition-transform duration-200 group-disabled:text-faint group-data-popup-open:rotate-180">
             <Icon name="chevronDown" />
           </span>
         )}
-      </button>
+      </BaseCombobox.Trigger>
 
-      {open && (
-        <div className="combo-pop">
-          <div className="combo-search">
-            <Icon name="search" />
-            <input
-              ref={inputRef}
-              role="combobox"
-              aria-expanded="true"
-              aria-controls={`${id}-list`}
-              aria-activedescendant={filtered[active] ? `${id}-opt-${active}` : undefined}
-              aria-labelledby={labelId}
-              aria-autocomplete="list"
-              autoComplete="off"
-              spellCheck={false}
-              placeholder={searchPlaceholder}
-              value={query}
-              onChange={(e) => {
-                setQuery(e.target.value)
-                setActive(0)
-              }}
-              onKeyDown={onInputKey}
-            />
-            {options.length > 0 && (
-              <span className="combo-count num">
-                {query ? `${filtered.length} of ${options.length}` : options.length}
-              </span>
+      <BaseCombobox.Portal>
+        <BaseCombobox.Positioner align="start" sideOffset={6} className="z-50">
+          <BaseCombobox.Popup
+            aria-labelledby={labelId}
+            className={cx(
+              'w-max max-w-[min(420px,var(--available-width))] min-w-(--anchor-width) origin-(--transform-origin) overflow-hidden rounded-md border border-border-strong bg-surface shadow-lg',
+              'transition-[translate,opacity] duration-100 data-ending-style:opacity-0 data-starting-style:-translate-y-1 data-starting-style:opacity-0',
             )}
-          </div>
-          <ul className="combo-list" role="listbox" id={`${id}-list`} aria-labelledby={labelId} ref={listRef}>
-            {filtered.map((o, i) => (
-              <li
-                key={o.value}
-                id={`${id}-opt-${i}`}
-                role="option"
-                aria-selected={o.value === value}
-                data-active={i === active}
-                className="combo-option"
-                onMouseMove={() => {
-                  if (i !== active) setActive(i)
-                }}
-                // Keep focus in the search box so the click isn't eaten by a blur.
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => pick(o)}
-              >
-                <span className="combo-check">{o.value === value && <Icon name="check" size={14} />}</span>
-                <span className="combo-label">{highlight(o.label, query)}</span>
-                {o.hint && <span className="combo-hint">{o.hint}</span>}
-              </li>
-            ))}
-            {filtered.length === 0 && (
-              <li className="combo-empty" role="presentation">
+          >
+            <div className="flex h-11 items-center gap-2 border-b border-border px-3 text-muted">
+              <Icon name="search" />
+              <BaseCombobox.Input
+                placeholder={searchPlaceholder}
+                spellCheck={false}
+                className="h-full min-w-0 flex-1 border-0 bg-transparent text-base text-text outline-none placeholder:text-faint"
+              />
+              {options.length > 0 && (
+                <span className="shrink-0 text-xs text-faint tabular-nums">
+                  {query ? `${shown} of ${options.length}` : options.length}
+                </span>
+              )}
+            </div>
+            <BaseCombobox.Empty>
+              <div className="px-3 py-4 text-center text-sm text-muted">
                 {options.length === 0 ? 'Nothing to choose from yet.' : <>Nothing matches “{query}”.</>}
-              </li>
-            )}
-          </ul>
-        </div>
-      )}
-    </div>
+              </div>
+            </BaseCombobox.Empty>
+            <BaseCombobox.List className="max-h-72 scroll-py-1 overflow-y-auto overscroll-contain p-1 empty:p-0">
+              {(o: ComboOption) => (
+                <BaseCombobox.Item
+                  key={o.value}
+                  value={o}
+                  className="group flex min-h-9 cursor-pointer items-center gap-2 rounded-[6px] py-1.5 pr-3 pl-2 outline-none select-none data-highlighted:bg-sunken"
+                >
+                  <span className="inline-flex w-4 shrink-0 text-accent">
+                    <BaseCombobox.ItemIndicator>
+                      <Icon name="check" size={14} />
+                    </BaseCombobox.ItemIndicator>
+                  </span>
+                  <span className="min-w-0 flex-1 wrap-anywhere group-data-selected:font-semibold">
+                    {highlight(o.label, query)}
+                  </span>
+                  {o.hint && (
+                    <span className="shrink-0 text-xs whitespace-nowrap text-muted tabular-nums">{o.hint}</span>
+                  )}
+                </BaseCombobox.Item>
+              )}
+            </BaseCombobox.List>
+          </BaseCombobox.Popup>
+        </BaseCombobox.Positioner>
+      </BaseCombobox.Portal>
+    </BaseCombobox.Root>
   )
 }
