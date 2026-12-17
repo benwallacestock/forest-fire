@@ -21,7 +21,7 @@ const LONG: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric', mon
 
 /**
  * Everyone's time off side by side: a row each, a column a day, six weeks at a time. Each day is two
- * halves: click one to take it off, drag along a row to take a stretch, and drag down the rows to take
+ * halves, filled when the person is in and empty when they're off: click one to take it off, drag along a row to take a stretch, and drag down the rows to take
  * the same days for several people at once. The button beside a person's name opens their name and working week.
  */
 export function TeamTimeline({
@@ -145,9 +145,14 @@ export function TeamTimeline({
                             : off.pm
                               ? 'afternoon off'
                               : 'in'
-                      // A half still worked picks itself out under the pointer.
-                      const half = (on: boolean) =>
-                        cx('flex-1 transition-colors duration-80', works && !on && 'hover:bg-border-strong')
+                      // A half that's worked is filled in the person's colour; time off is the gap. Either picks
+                      // itself out under the pointer.
+                      const half = (isOff: boolean) =>
+                        cx(
+                          'flex-1 transition-[opacity,background-color] duration-80',
+                          works && (isOff ? 'hover:bg-border-strong' : 'hover:opacity-60'),
+                        )
+                      const fill = (isOff: boolean) => (works && !isOff ? { background: color } : undefined)
                       return (
                         <span
                           key={iso}
@@ -156,16 +161,16 @@ export function TeamTimeline({
                           title={`${label}: ${state}`}
                           className={cx(
                             'flex h-7 overflow-hidden rounded-xs',
-                            works ? 'cursor-pointer bg-sunken' : 'bg-sunken/40',
+                            works ? 'cursor-pointer bg-sunken' : 'bg-transparent',
                             // Drawn inside the cell, so one row's marker doesn't run into the next.
                             iso === today && 'outline-2 -outline-offset-2 outline-text',
                           )}
                           onMouseDown={works ? (e) => drag.begin(e, pi, iso) : undefined}
                           onMouseMove={(e) => drag.move(e, pi, iso)}
                         >
-                          {/* The morning on the left, the afternoon on the right, as on their own calendar. */}
-                          <i className={half(off.am)} style={off.am ? { background: color } : undefined} />
-                          <i className={half(off.pm)} style={off.pm ? { background: color } : undefined} />
+                          {/* The morning on the left, the afternoon on the right. */}
+                          <i className={half(off.am)} style={fill(off.am)} />
+                          <i className={half(off.pm)} style={fill(off.pm)} />
                         </span>
                       )
                     })}
@@ -205,18 +210,17 @@ export function TeamTimeline({
       </p>
       <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted" aria-label="How to read this">
         <li className="inline-flex items-center gap-1.5">
-          <i className="h-3 w-3.5 rounded-[3px] bg-muted" /> Off
+          <i className="h-3 w-3.5 rounded-[3px] bg-muted" /> In
+        </li>
+        <li className="inline-flex items-center gap-1.5">
+          <i className="h-3 w-3.5 rounded-[3px] bg-sunken" /> Off
         </li>
         <li className="inline-flex items-center gap-1.5">
           <span className="flex h-3 w-3.5 overflow-hidden rounded-[3px] bg-sunken">
-            <i className="flex-1 bg-muted" />
             <i className="flex-1" />
+            <i className="flex-1 bg-muted" />
           </span>{' '}
-          Half day
-        </li>
-        <li className="inline-flex items-center gap-1.5">
-          <i className="h-3 w-3.5 rounded-[3px] bg-sunken/40 shadow-[inset_0_0_0_1px_var(--color-border)]" /> Not a
-          working day
+          Morning off
         </li>
         <li className="inline-flex items-center gap-1.5">
           <i className="h-3 w-3.5 rounded-[3px] bg-sunken outline-2 -outline-offset-2 outline-text" /> Today
