@@ -68,7 +68,7 @@ function DashboardCard({ d, people, today }: { d: DashboardConfig; people: Perso
   return (
     <Link
       to={`/dashboards/${d.id}`}
-      className="relative flex flex-col gap-4 overflow-hidden rounded-md border border-border bg-surface p-6 shadow-sm transition-[box-shadow,translate,border-color] duration-200 hover:-translate-y-0.5 hover:border-border-strong hover:shadow-md"
+      className="relative flex flex-col gap-4 overflow-hidden rounded-md border border-border bg-surface p-6 shadow-sm transition-[box-shadow,border-color] duration-200 hover:border-border-strong hover:shadow-md"
     >
       <div className="flex items-start justify-between gap-3">
         <div>
