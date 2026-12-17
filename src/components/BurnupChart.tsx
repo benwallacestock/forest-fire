@@ -26,7 +26,7 @@ const GREEN = '#15803d'
 const HEIGHT = 380
 /** The plot's top edge, and the height a goal's label needs above its mark. */
 const TOP = 14
-const LABEL_ROOM = 56
+const LABEL_ROOM = 84
 /** Room under the date labels for the strip of who's in each day. */
 const TEAM_STRIP = 38
 /** One entry in the key above the chart: a sample of the line, then what it is. */
