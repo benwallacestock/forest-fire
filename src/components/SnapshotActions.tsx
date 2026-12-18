@@ -37,7 +37,7 @@ export function SnapshotActions({ targetSelector = '#snapshot-area', filename }:
       const blob = await snapshotBlob(targetSelector)
       if (!blob) throw new Error('Empty render')
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })])
-      done('Copied — paste it into Slack')
+      done('Copied — paste it anywhere')
     } catch (e) {
       console.error(e)
       setStatus({ text: "Couldn't copy — try Download instead.", tone: 'error' })

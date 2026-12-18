@@ -34,7 +34,7 @@ const POINTS: { icon: Parameters<typeof Icon>[0]['name']; title: string; body: s
   {
     icon: 'copy',
     title: 'Made to be shared',
-    body: 'One click copies the whole dashboard as an image, ready to paste into Slack or a weekly update.',
+    body: 'One click copies the whole dashboard as an image, ready to paste into a chat or a weekly update.',
   },
 ]
 

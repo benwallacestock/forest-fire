@@ -19,7 +19,7 @@ Forest Fire answers it with three things:
 - **Real capacity.** Part-time weeks, holidays and half days all count. The forecast flattens when nobody is in and steepens when everyone is back, and pace is measured per person-day so a short-staffed fortnight doesn't look like a slow one.
 - **Several goals on one chart.** Beta, then launch, then the stretch. Each goal has its own scope and date, and gets its own verdict and the pace it needs.
 
-Then one click copies the whole dashboard as an image, for Slack or a weekly update.
+Then one click copies the whole dashboard as an image, for a chat or a weekly update.
 
 ## Use it
 
