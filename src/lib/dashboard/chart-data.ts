@@ -95,13 +95,17 @@ const DEFAULT_BUCKET_COLORS: Record<StateBucket, string> = {
   todo: '#bec2c8', // grey
 }
 
+type ColoredState = { name?: string; type?: string; color?: string } | null | undefined
+
 /**
- * For each bucket, pick the most-common Linear state colour among issues that
- * currently sit in that bucket. Falls back to the default palette if no issue
- * is in that bucket, or if the state has no `color` field (older fetches).
+ * For each bucket, pick the most-common Linear state colour among the states its tickets are in
+ * now or have ever passed through. Counting the past matters: once the last ticket leaves a
+ * state (everything in staging goes to done), its band is still on the chart for earlier days
+ * and must keep Linear's colour. Falls back to the default palette only when no ticket has ever
+ * been in the bucket, or the states carry no colour (older fetches).
  */
-function computeBucketColors(
-  issues: { state: { name: string; type: string; color?: string } }[],
+export function computeBucketColors(
+  issues: { state?: ColoredState; history?: { fromState?: ColoredState; toState?: ColoredState }[] }[],
   bucketing: (name: string | undefined, type: string | undefined) => StateBucket,
 ): Record<StateBucket, string> {
   const tallies: Record<StateBucket, Map<string, number>> = {
@@ -112,10 +116,17 @@ function computeBucketColors(
     blocked: new Map(),
     todo: new Map(),
   }
+  const count = (state: ColoredState) => {
+    if (!state?.color) return
+    const b = bucketing(state.name, state.type)
+    tallies[b].set(state.color, (tallies[b].get(state.color) ?? 0) + 1)
+  }
   for (const iss of issues) {
-    const b = bucketing(iss.state?.name, iss.state?.type)
-    if (!iss.state?.color) continue
-    tallies[b].set(iss.state.color, (tallies[b].get(iss.state.color) ?? 0) + 1)
+    count(iss.state)
+    for (const h of iss.history ?? []) {
+      count(h.fromState)
+      count(h.toState)
+    }
   }
   const out: Record<StateBucket, string> = { ...DEFAULT_BUCKET_COLORS }
   for (const k of Object.keys(tallies) as StateBucket[]) {
