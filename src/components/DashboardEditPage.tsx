@@ -701,7 +701,7 @@ function GoalPace({
   measuring,
   onUse,
 }: {
-  /** What the team's pace is averaged over: "last 2 wks". */
+  /** What the team's pace is averaged over: "last 10 working days". */
   over: string
   plan: ReturnType<typeof planGoals>['goals'][number] | undefined
   recentPace: number | null

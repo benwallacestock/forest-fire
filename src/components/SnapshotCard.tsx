@@ -8,7 +8,7 @@ interface Props {
   snapshot: DashboardSnapshot
   chart: ChartSeries
   targetISO: string
-  /** What the velocity is averaged over: "last 2 wks". */
+  /** What the velocity is averaged over: "last 10 working days". */
   velocityOver: string
   /** The goal cards, when the dashboard has more than one goal. */
   goals?: React.ReactNode

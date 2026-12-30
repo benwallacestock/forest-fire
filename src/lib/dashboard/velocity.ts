@@ -10,9 +10,9 @@ export const ROLLING_WINDOW_DAYS = 14
 
 /** The windows a dashboard can average its velocity over. 0 means since the project started. */
 export const VELOCITY_WINDOWS = [
-  { days: 7, short: '1 wk', phrase: 'last week' },
-  { days: 14, short: '2 wks', phrase: 'last 2 wks' },
-  { days: 28, short: '4 wks', phrase: 'last 4 wks' },
+  { days: 7, short: '5 days', phrase: 'last 5 working days' },
+  { days: 14, short: '10 days', phrase: 'last 10 working days' },
+  { days: 28, short: '20 days', phrase: 'last 20 working days' },
   { days: 0, short: 'All', phrase: 'whole project' },
 ] as const
 
@@ -23,7 +23,7 @@ export function velocityWindowDays(config: { velocityWindowDays?: number }): num
   return days > 0 ? days : 36500
 }
 
-/** How to say a dashboard's window: "last 2 wks", "whole project". */
+/** How to say a dashboard's window: "last 10 working days", "whole project". */
 export function velocityWindowPhrase(config: { velocityWindowDays?: number }): string {
   const days = config.velocityWindowDays ?? ROLLING_WINDOW_DAYS
   return VELOCITY_WINDOWS.find((w) => w.days === days)?.phrase ?? `last ${days} days`
