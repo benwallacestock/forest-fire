@@ -36,9 +36,7 @@ import {
   EmptyState,
   fmtDay,
   Icon,
-  Input,
   personColors,
-  Segmented,
   Spinner,
 } from './ui'
 
@@ -70,47 +68,66 @@ function VelocityWindow({ days, onChange }: { days: number; onChange: (days: num
   const whole = days <= 0
   // What's typed, which may be empty or out of range for a moment; only a usable number is saved.
   const [text, setText] = useState(String(whole ? DEFAULT_VELOCITY_DAYS : days))
+  const usable = (n: number) => Number.isInteger(n) && n >= 1 && n <= MAX_VELOCITY_DAYS
+  const typed = usable(Number(text)) ? Number(text) : DEFAULT_VELOCITY_DAYS
+  function set(n: number) {
+    const next = Math.min(MAX_VELOCITY_DAYS, Math.max(1, n))
+    setText(String(next))
+    onChange(next)
+  }
+  const segment =
+    'inline-flex h-[26px] items-center rounded-[6px] border-0 px-2.5 text-xs font-semibold whitespace-nowrap transition-colors duration-100'
+  const on = 'bg-surface text-text shadow-[0_1px_2px_rgba(28,25,23,0.05),0_0_0_1px_var(--color-border)]'
+  const off = 'bg-transparent text-muted hover:text-text'
   return (
-    <span className="inline-flex flex-wrap items-center gap-2 text-sm text-muted">
+    <span className="inline-flex items-center gap-2 text-sm text-muted">
       Velocity over
-      <Segmented
-        size="sm"
-        label="How far back velocity is averaged"
-        value={whole ? 'whole' : 'recent'}
-        options={[
-          { value: 'recent', label: 'Recent days', title: 'Average velocity over the last days the team worked' },
-          { value: 'whole', label: 'Whole project', title: 'Average velocity since the project started' },
-        ]}
-        onChange={(next) => {
-          if (next === 'whole') return onChange(0)
-          const n = Number(text)
-          const back = Number.isInteger(n) && n >= 1 ? n : DEFAULT_VELOCITY_DAYS
-          setText(String(back))
-          onChange(back)
-        }}
-      />
-      {!whole && (
-        <span className="inline-flex items-center gap-2 whitespace-nowrap">
-          the last
-          <Input
-            type="number"
+      {/* Drawn like a Segmented, but its first option holds the number of days, typed in place. */}
+      <fieldset
+        aria-label="How far back velocity is averaged"
+        className="m-0 inline-flex min-w-0 shrink-0 gap-0.5 rounded-sm border border-border bg-sunken p-0.5"
+      >
+        <label
+          className={cx(segment, 'cursor-pointer gap-1', whole ? off : on)}
+          title="Average velocity over the last days the team worked"
+        >
+          Last
+          <input
+            type="text"
             inputMode="numeric"
-            min={1}
-            max={MAX_VELOCITY_DAYS}
-            step={1}
-            className="h-8! w-14! px-1! text-center text-sm! tabular-nums"
             aria-label="Working days to average velocity over"
+            className="rounded-xs border-0 bg-sunken px-1 py-px text-center font-semibold text-inherit tabular-nums outline-none focus:bg-accent-soft focus:text-text"
+            style={{ width: `calc(${Math.max(text.length, 1)}ch + 10px)` }}
             value={text}
-            onChange={(e) => {
-              setText(e.target.value)
-              const n = Number(e.target.value)
-              if (Number.isInteger(n) && n >= 1 && n <= MAX_VELOCITY_DAYS) onChange(n)
+            onFocus={(e) => {
+              e.target.select()
+              if (whole) onChange(typed)
             }}
-            onBlur={() => setText(String(days))}
+            onChange={(e) => {
+              const digits = e.target.value.replace(/\D/g, '').slice(0, 3)
+              setText(digits)
+              if (usable(Number(digits))) onChange(Number(digits))
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+                e.preventDefault()
+                set(typed + (e.key === 'ArrowUp' ? 1 : -1))
+              } else if (e.key === 'Enter') e.currentTarget.blur()
+            }}
+            onBlur={() => setText(String(whole ? typed : days))}
           />
           working days
-        </span>
-      )}
+        </label>
+        <button
+          type="button"
+          aria-pressed={whole}
+          className={cx(segment, whole ? on : off)}
+          title="Average velocity since the project started"
+          onClick={() => onChange(0)}
+        >
+          Whole project
+        </button>
+      </fieldset>
     </span>
   )
 }
