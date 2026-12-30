@@ -5,28 +5,31 @@ import { personDaysOn } from '../people/capacity'
 import type { Person } from '../people/types'
 import type { PersonAssignment } from './types'
 
-/** Default rolling-velocity window: two weeks, counted as ten days the team worked. */
-export const ROLLING_WINDOW_DAYS = 14
+/** Default velocity window: the last ten days the team worked, about two weeks. */
+export const DEFAULT_VELOCITY_DAYS = 10
 
-/** The windows a dashboard can average its velocity over. 0 means since the project started. */
-export const VELOCITY_WINDOWS = [
-  { days: 7, short: '5 days', phrase: 'last 5 working days' },
-  { days: 14, short: '10 days', phrase: 'last 10 working days' },
-  { days: 28, short: '20 days', phrase: 'last 20 working days' },
-  { days: 0, short: 'All', phrase: 'whole project' },
-] as const
+type WindowConfig = { velocityDays?: number; velocityWindowDays?: number }
 
-/** The window a dashboard asks for, in days of seven to a week; each week is five days the team worked. */
-export function velocityWindowDays(config: { velocityWindowDays?: number }): number {
-  const days = config.velocityWindowDays ?? ROLLING_WINDOW_DAYS
+/** How many days the team worked a dashboard averages its velocity over. 0 is the whole project. */
+export function velocityDays(config: WindowConfig): number {
+  if (config.velocityDays != null) return config.velocityDays
+  // Saved before the window was counted in worked days: seven to a week then, five now.
+  if (config.velocityWindowDays != null) return Math.round((config.velocityWindowDays * 5) / 7)
+  return DEFAULT_VELOCITY_DAYS
+}
+
+/** The window to hand to `computeRollingVelocity`. */
+export function velocityWindowDays(config: WindowConfig): number {
+  const days = velocityDays(config)
   // "Whole project": further back than any start date, so the window opens at the start.
   return days > 0 ? days : 36500
 }
 
 /** How to say a dashboard's window: "last 10 working days", "whole project". */
-export function velocityWindowPhrase(config: { velocityWindowDays?: number }): string {
-  const days = config.velocityWindowDays ?? ROLLING_WINDOW_DAYS
-  return VELOCITY_WINDOWS.find((w) => w.days === days)?.phrase ?? `last ${days} days`
+export function velocityWindowPhrase(config: WindowConfig): string {
+  const days = velocityDays(config)
+  if (days <= 0) return 'whole project'
+  return days === 1 ? 'last working day' : `last ${days} working days`
 }
 
 function shiftDays(iso: ISODate, deltaDays: number): ISODate {
@@ -58,7 +61,7 @@ export interface RollingVelocity {
 }
 
 /**
- * Velocity over a trailing N-day window — responds to recent changes faster
+ * Velocity over the last N days the team worked — responds to recent changes faster
  * than a cumulative-since-start average. If the project hasn't been running
  * long enough, the window collapses to "everything we have".
  */
@@ -70,12 +73,10 @@ export function computeRollingVelocity(
   asOf: ISODate,
   projectStart: ISODate,
   bucketMapping?: BucketMapping,
-  calendarWindowDays: number = ROLLING_WINDOW_DAYS,
+  workedDaysBack: number = DEFAULT_VELOCITY_DAYS,
 ): RollingVelocity {
-  // The window is measured in days the team actually worked, five to a week, not in
-  // calendar days: over a break it stays put, so the pace doesn't drift (and then
+  // The window is measured in days the team actually worked, not in calendar days: over a break it stays put, so the pace doesn't drift (and then
   // vanish) while nobody is in to change it.
-  const workedDaysBack = Math.round((calendarWindowDays * 5) / 7)
   const worked = workingDays.filter((d) => d <= asOf && personDaysOn(people, assignments, d) > 0)
   // The window is (windowStart, asOf]: it opens on the worked day before its first, so
   // anything shipped in a gap is counted with the days after it. Early in a project, open

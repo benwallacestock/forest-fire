@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { LinearIssue, LinearState } from '../linear/types'
 import type { Person } from '../people/types'
-import { computeRollingVelocity } from './velocity'
+import { computeRollingVelocity, velocityDays, velocityWindowPhrase } from './velocity'
 
 const todoState: LinearState = { id: 's_todo', name: 'Todo', type: 'unstarted' }
 const doneState: LinearState = { id: 's_done', name: 'Done', type: 'completed' }
@@ -54,31 +54,52 @@ function velocityOn(asOf: string, windowDays: number) {
 }
 
 describe('computeRollingVelocity', () => {
-  it('averages over the last five days worked for a one-week window', () => {
+  it('averages over the last five days worked when asked for five days', () => {
     // Thu 17 to Wed 23 Dec: three points over five person-days.
-    const v = velocityOn('2026-12-23', 7)
+    const v = velocityOn('2026-12-23', 5)
     expect(v.recentShipped).toBe(3)
     expect(v.recentCapacity).toBe(5)
     expect(v.velocity).toBeCloseTo(0.6)
   })
 
   it('holds steady through a break when nobody is in', () => {
-    const before = velocityOn('2026-12-23', 7).velocity
+    const before = velocityOn('2026-12-23', 5).velocity
     for (const day of ['2026-12-24', '2026-12-28', '2026-12-31', '2027-01-01']) {
-      expect(velocityOn(day, 7).velocity).toBeCloseTo(before)
+      expect(velocityOn(day, 5).velocity).toBeCloseTo(before)
     }
   })
 
   it('moves on again once the team is back', () => {
     // Mon 4 Jan: the window is now Fri 18 Dec to Mon 4 Jan, four days before the break and one after.
-    const v = velocityOn('2027-01-04', 7)
+    const v = velocityOn('2027-01-04', 5)
     expect(v.recentCapacity).toBe(5)
     expect(v.recentShipped).toBe(2)
   })
 
   it('opens at the project start when the project is younger than the window', () => {
-    const v = velocityOn('2026-12-10', 28)
+    const v = velocityOn('2026-12-10', 20)
     expect(v.recentShipped).toBe(1)
     expect(v.recentCapacity).toBe(4)
+  })
+})
+
+describe('velocityDays', () => {
+  it('defaults to ten days', () => {
+    expect(velocityDays({})).toBe(10)
+  })
+
+  it('reads a window saved in calendar days as five days to the week', () => {
+    expect(velocityDays({ velocityWindowDays: 7 })).toBe(5)
+    expect(velocityDays({ velocityWindowDays: 28 })).toBe(20)
+    expect(velocityDays({ velocityWindowDays: 0 })).toBe(0)
+  })
+
+  it('prefers the number of days when both are saved', () => {
+    expect(velocityDays({ velocityDays: 8, velocityWindowDays: 28 })).toBe(8)
+  })
+
+  it('says the window in words', () => {
+    expect(velocityWindowPhrase({ velocityDays: 8 })).toBe('last 8 working days')
+    expect(velocityWindowPhrase({ velocityDays: 0 })).toBe('whole project')
   })
 })

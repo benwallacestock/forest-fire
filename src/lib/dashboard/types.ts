@@ -96,7 +96,9 @@ export interface DashboardConfig {
   brandColor?: string
   /** No longer used: there was once a Christmas theme. Still present on dashboards saved with it. */
   theme?: string
-  /** How far back velocity is averaged: 7 a week, each week counted as five days the team worked. 0 is the whole project; unset is two weeks. */
+  /** How many days the team worked velocity is averaged over. 0 is the whole project; unset is ten. */
+  velocityDays?: number
+  /** No longer written: the window in days of seven to a week. Read when `velocityDays` is unset. */
   velocityWindowDays?: number
   /**
    * The chart's scope lines. Read through resolveScopeLines(): unset means one

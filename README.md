@@ -39,7 +39,7 @@ That also means dashboards live in one browser. They don't sync between people o
 ## What it does
 
 - **Goals in order**, each a filter over the tickets (milestone, label, priority, assignee, status, project, cycle or parent) with its own date.
-- **Velocity** over the last 5, 10 or 20 days the team worked, or the whole project, in points per person-day. Days when nobody is in are skipped, so the pace holds steady through a break.
+- **Velocity** over however many of the last days the team worked you choose, or the whole project, in points per person-day. Days when nobody is in are skipped, so the pace holds steady through a break.
 - **Pace needed** for each goal beside the pace the team has, and a realistic date when the two disagree.
 - **A team strip** under the chart showing how many people are in each day.
 - **Time off for the whole team on one grid**: click a morning or an afternoon, drag along a row for a stretch, or drag down the rows to take the same days for several people.

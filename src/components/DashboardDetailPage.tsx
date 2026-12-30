@@ -6,7 +6,7 @@ import { applyEstimateSource } from '../lib/dashboard/estimates'
 import { planGoals } from '../lib/dashboard/goal-plan'
 import { mainConfig, targetIssues } from '../lib/dashboard/scope-lines'
 import type { DashboardConfig } from '../lib/dashboard/types'
-import { ROLLING_WINDOW_DAYS, VELOCITY_WINDOWS, velocityWindowPhrase } from '../lib/dashboard/velocity'
+import { DEFAULT_VELOCITY_DAYS, velocityDays, velocityWindowPhrase } from '../lib/dashboard/velocity'
 import { useNow } from '../lib/hooks/useNow'
 import { useScopeIssues } from '../lib/linear/use-linear'
 import {
@@ -36,6 +36,7 @@ import {
   EmptyState,
   fmtDay,
   Icon,
+  Input,
   personColors,
   Segmented,
   Spinner,
@@ -60,6 +61,58 @@ function formatRelative(ms: number, now: number): string {
   if (diff < 3600) return `${Math.floor(diff / 60)}m ago`
   if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`
   return `${Math.floor(diff / 86400)}d ago`
+}
+
+const MAX_VELOCITY_DAYS = 250
+
+/** How far back velocity is averaged: a number of days the team worked, or the whole project (0). */
+function VelocityWindow({ days, onChange }: { days: number; onChange: (days: number) => void }) {
+  const whole = days <= 0
+  // What's typed, which may be empty or out of range for a moment; only a usable number is saved.
+  const [text, setText] = useState(String(whole ? DEFAULT_VELOCITY_DAYS : days))
+  return (
+    <span className="inline-flex flex-wrap items-center gap-2 text-sm text-muted">
+      Velocity over
+      <Segmented
+        size="sm"
+        label="How far back velocity is averaged"
+        value={whole ? 'whole' : 'recent'}
+        options={[
+          { value: 'recent', label: 'Recent days', title: 'Average velocity over the last days the team worked' },
+          { value: 'whole', label: 'Whole project', title: 'Average velocity since the project started' },
+        ]}
+        onChange={(next) => {
+          if (next === 'whole') return onChange(0)
+          const n = Number(text)
+          const back = Number.isInteger(n) && n >= 1 ? n : DEFAULT_VELOCITY_DAYS
+          setText(String(back))
+          onChange(back)
+        }}
+      />
+      {!whole && (
+        <span className="inline-flex items-center gap-2 whitespace-nowrap">
+          the last
+          <Input
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={MAX_VELOCITY_DAYS}
+            step={1}
+            className="h-8! w-14! px-1! text-center text-sm! tabular-nums"
+            aria-label="Working days to average velocity over"
+            value={text}
+            onChange={(e) => {
+              setText(e.target.value)
+              const n = Number(e.target.value)
+              if (Number.isInteger(n) && n >= 1 && n <= MAX_VELOCITY_DAYS) onChange(n)
+            }}
+            onBlur={() => setText(String(days))}
+          />
+          working days
+        </span>
+      )}
+    </span>
+  )
 }
 
 export function DashboardDetailPage() {
@@ -292,24 +345,15 @@ export function DashboardDetailPage() {
         <>
           {/* The strip above the card: what the card shows on the left, export on the right. */}
           <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-sm">
-            <span className="inline-flex items-center gap-2 text-sm text-muted">
-              Velocity over
-              <Segmented
-                size="sm"
-                label="How far back velocity is averaged"
-                value={String(config.velocityWindowDays ?? ROLLING_WINDOW_DAYS)}
-                options={VELOCITY_WINDOWS.map((w) => ({
-                  value: String(w.days),
-                  label: w.short,
-                  title: `Average velocity over the ${w.phrase}`,
-                }))}
-                onChange={(days) => {
-                  const next = { ...config, velocityWindowDays: Number(days) }
-                  upsertDashboard(next)
-                  setConfig(next)
-                }}
-              />
-            </span>
+            <VelocityWindow
+              key={config.id}
+              days={velocityDays(config)}
+              onChange={(days) => {
+                const next = { ...config, velocityDays: days }
+                upsertDashboard(next)
+                setConfig(next)
+              }}
+            />
             <SnapshotActions filename={`forest-fire-${config.id.slice(0, 8)}-${todayISO()}`} />
           </div>
 

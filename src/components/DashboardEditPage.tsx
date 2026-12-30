@@ -472,6 +472,7 @@ function ScopeLinesField({
       cfg.targetDate,
       cfg.peopleAssignments,
       cfg.bucketMapping,
+      cfg.velocityDays,
       cfg.velocityWindowDays,
       people,
       cached,
