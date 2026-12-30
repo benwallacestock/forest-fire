@@ -5,7 +5,7 @@ import { personDaysOn } from '../people/capacity'
 import type { Person } from '../people/types'
 import type { PersonAssignment } from './types'
 
-/** Default rolling-velocity window in CALENDAR days (≈ 2 working weeks). */
+/** Default rolling-velocity window: two weeks, counted as ten days the team worked. */
 export const ROLLING_WINDOW_DAYS = 14
 
 /** The windows a dashboard can average its velocity over. 0 means since the project started. */
@@ -16,7 +16,7 @@ export const VELOCITY_WINDOWS = [
   { days: 0, short: 'All', phrase: 'whole project' },
 ] as const
 
-/** The window a dashboard asks for, as calendar days to look back. */
+/** The window a dashboard asks for, in days of seven to a week; each week is five days the team worked. */
 export function velocityWindowDays(config: { velocityWindowDays?: number }): number {
   const days = config.velocityWindowDays ?? ROLLING_WINDOW_DAYS
   // "Whole project": further back than any start date, so the window opens at the start.
@@ -72,10 +72,16 @@ export function computeRollingVelocity(
   bucketMapping?: BucketMapping,
   calendarWindowDays: number = ROLLING_WINDOW_DAYS,
 ): RollingVelocity {
-  let windowStart = shiftDays(asOf, -calendarWindowDays)
-  // The window is (windowStart, asOf]. Early in a project, open it the day before
-  // the start so day one's shipped work and capacity are both counted.
+  // The window is measured in days the team actually worked, five to a week, not in
+  // calendar days: over a break it stays put, so the pace doesn't drift (and then
+  // vanish) while nobody is in to change it.
+  const workedDaysBack = Math.round((calendarWindowDays * 5) / 7)
+  const worked = workingDays.filter((d) => d <= asOf && personDaysOn(people, assignments, d) > 0)
+  // The window is (windowStart, asOf]: it opens on the worked day before its first, so
+  // anything shipped in a gap is counted with the days after it. Early in a project, open
+  // it the day before the start so day one's shipped work and capacity are both counted.
   const dayBeforeStart = shiftDays(projectStart, -1)
+  let windowStart = worked[worked.length - workedDaysBack - 1] ?? dayBeforeStart
   if (windowStart < dayBeforeStart) windowStart = dayBeforeStart
 
   const startShipped = shippedPtsAt(issues, windowStart, bucketMapping)
